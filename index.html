@@ -66,6 +66,9 @@
       gap: 10px;
       margin-bottom: 10px;
     }
+    .row-full {
+      margin-bottom: 10px;
+    }
     @media (max-width: 560px) {
       .row { grid-template-columns: 1fr; }
     }
@@ -75,6 +78,7 @@
       border-radius: 10px;
       border: 1px solid #cbd5e1;
       font-size: 0.95rem;
+      background: #fff;
     }
     button {
       background: var(--primary);
@@ -97,6 +101,11 @@
       margin-top: 8px;
       font-size: 0.9rem;
       background: #f8fafc;
+    }
+    .order-item-name {
+      margin-top: 4px;
+      font-size: 0.86rem;
+      color: #334155;
     }
     .order-actions {
       display: grid;
@@ -203,6 +212,14 @@
           <option value="ONLINE">ONLINE</option>
         </select>
       </div>
+      <div class="row-full">
+        <select id="productSelect">
+          <option value="">-- Chọn sản phẩm từ danh sách (tùy chọn) --</option>
+        </select>
+      </div>
+      <div class="row-full">
+        <input id="orderItemText" placeholder="Tên sản phẩm / dịch vụ trong đơn (tự điền khi chọn ở trên)" />
+      </div>
       <div class="row">
         <input id="orderAmount" type="number" placeholder="Số tiền đơn hàng" value="100000" />
         <select id="orderCurrency">
@@ -228,6 +245,10 @@
     const orderMsg = document.getElementById('orderMsg')
     const prodList = document.getElementById('prodList')
     const orderList = document.getElementById('orderList')
+    const productSelect = document.getElementById('productSelect')
+    const orderItemText = document.getElementById('orderItemText')
+    const orderAmountInput = document.getElementById('orderAmount')
+    const orderCurrencySelect = document.getElementById('orderCurrency')
 
     if (!window.supabase) {
       connStatus.textContent = 'Không tải được thư viện Supabase từ CDN (kiểm tra mạng).'
@@ -235,12 +256,32 @@
     }
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    let cachedProducts = []
+
+    productSelect.addEventListener('change', () => {
+      const selectedId = productSelect.value
+      if (!selectedId) return
+      const prod = cachedProducts.find(item => String(item.id) === String(selectedId))
+      if (prod) {
+        orderItemText.value = prod.title || ''
+        if (prod.price !== undefined && prod.price !== null) {
+          orderAmountInput.value = prod.price
+        }
+        if (prod.currency) {
+          orderCurrencySelect.value = prod.currency
+        }
+      }
+    })
 
     function makeOrderCode() {
       const now = new Date()
       const ymd = now.toISOString().slice(0, 10).replace(/-/g, '')
       const rand = Math.floor(100 + Math.random() * 900)
       return `LC-ORD-${ymd}-${rand}`
+    }
+
+    function getOrderItemLabel(order) {
+      return order.product_title || order.item_name || order.product_name || ''
     }
 
     window.updateOrderStatus = async function (orderId, newStatus) {
@@ -259,6 +300,10 @@
     }
 
     window.deleteOrder = async function (orderId, orderCode) {
+      const label = orderCode ? `đơn ${orderCode}` : 'đơn hàng này'
+      const ok = window.confirm(`Bạn có chắc muốn xóa ${label} không? Hành động này không thể hoàn tác.`)
+      if (!ok) return
+
       const { error } = await db
         .from('orders')
         .delete()
@@ -269,7 +314,7 @@
         return
       }
 
-      orderMsg.textContent = `Đã xóa đơn ${orderCode || orderId}!`
+      orderMsg.textContent = `Đã xóa ${label}!`
       refreshData()
     }
 
@@ -279,7 +324,7 @@
           .from('products')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(10)
+          .limit(20)
 
         const { data: orders, error: oErr } = await db
           .from('orders')
@@ -293,7 +338,19 @@
         }
 
         connStatus.textContent = 'Đã kết nối Supabase thành công • Sẵn sàng hoạt động'
-        prodList.innerHTML = (products || []).map(p =>
+        cachedProducts = products || []
+
+        const currentSelectVal = productSelect.value
+        productSelect.innerHTML =
+          '<option value="">-- Chọn sản phẩm từ danh sách (tùy chọn) --</option>' +
+          cachedProducts.map(p =>
+            `<option value="${p.id}">${p.title} (${p.price} ${p.currency})</option>`
+          ).join('')
+        if (currentSelectVal) {
+          productSelect.value = currentSelectVal
+        }
+
+        prodList.innerHTML = cachedProducts.slice(0, 10).map(p =>
           `<div class="list-item"><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>`
         ).join('')
 
@@ -304,10 +361,12 @@
           const optionsHtml = allStatuses
             .map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
             .join('')
+          const itemLabel = getOrderItemLabel(o)
 
           return `
             <div class="list-item">
               <div><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
+              ${itemLabel ? `<div class="order-item-name">Sản phẩm: <strong>${itemLabel}</strong></div>` : ''}
               <div class="order-actions">
                 <select onchange="updateOrderStatus('${o.id}', this.value)">
                   ${optionsHtml}
@@ -346,8 +405,9 @@
     document.getElementById('addOrderBtn').addEventListener('click', async () => {
       const buyer_name = document.getElementById('buyerName').value.trim()
       const payment_method = document.getElementById('payMethod').value
-      const amount = Number(document.getElementById('orderAmount').value || 0)
-      const currency = document.getElementById('orderCurrency').value
+      const product_title = orderItemText.value.trim()
+      const amount = Number(orderAmountInput.value || 0)
+      const currency = orderCurrencySelect.value
 
       if (!buyer_name) {
         orderMsg.textContent = 'Nhập tên người mua trước nhé.'
@@ -355,18 +415,45 @@
       }
 
       const order_code = makeOrderCode()
-      const { error } = await db.from('orders').insert([{
+      const payload = {
         order_code,
         buyer_name,
         payment_method,
         amount,
         currency
-      }])
+      }
+      if (product_title) {
+        payload.product_title = product_title
+      }
+
+      let { error } = await db.from('orders').insert([payload])
+
+      // Nếu bảng orders chưa có cột product_title thì tự thử lưu với cột item_name hoặc vẫn tạo đơn bình thường
+      if (error && product_title && error.message.includes('product_title')) {
+        const retryPayload = { ...payload }
+        delete retryPayload.product_title
+        retryPayload.item_name = product_title
+        const retryRes = await db.from('orders').insert([retryPayload])
+        error = retryRes.error
+
+        if (error && error.message.includes('item_name')) {
+          const fallbackRes = await db.from('orders').insert([{
+            order_code,
+            buyer_name,
+            payment_method,
+            amount,
+            currency
+          }])
+          error = fallbackRes.error
+        }
+      }
 
       if (error) {
         orderMsg.textContent = 'Lỗi tạo đơn: ' + error.message
       } else {
         document.getElementById('buyerName').value = ''
+        orderItemText.value = ''
+        productSelect.value = ''
         orderMsg.textContent = `Đã tạo đơn ${order_code}!`
         refreshData()
       }
