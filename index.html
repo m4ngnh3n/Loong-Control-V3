@@ -13,6 +13,8 @@
       --muted: #475569;
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
+      --danger: #dc2626;
+      --danger-dark: #b91c1c;
       --border: #bae6fd;
     }
     * { box-sizing: border-box; }
@@ -95,6 +97,27 @@
       margin-top: 8px;
       font-size: 0.9rem;
       background: #f8fafc;
+    }
+    .order-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 8px;
+      align-items: center;
+    }
+    .order-actions select {
+      padding: 7px 10px;
+      font-size: 0.86rem;
+      background: #fff;
+    }
+    .btn-del {
+      width: auto;
+      padding: 7px 12px;
+      font-size: 0.86rem;
+      background: var(--danger);
+    }
+    .btn-del:hover {
+      background: var(--danger-dark);
     }
   </style>
 </head>
@@ -220,6 +243,36 @@
       return `LC-ORD-${ymd}-${rand}`
     }
 
+    window.updateOrderStatus = async function (orderId, newStatus) {
+      const { error } = await db
+        .from('orders')
+        .update({ status: newStatus })
+        .eq('id', orderId)
+
+      if (error) {
+        orderMsg.textContent = 'Lỗi cập nhật trạng thái: ' + error.message
+        return
+      }
+
+      orderMsg.textContent = `Đã đổi trạng thái đơn thành "${newStatus}"!`
+      refreshData()
+    }
+
+    window.deleteOrder = async function (orderId, orderCode) {
+      const { error } = await db
+        .from('orders')
+        .delete()
+        .eq('id', orderId)
+
+      if (error) {
+        orderMsg.textContent = 'Lỗi xóa đơn: ' + error.message
+        return
+      }
+
+      orderMsg.textContent = `Đã xóa đơn ${orderCode || orderId}!`
+      refreshData()
+    }
+
     async function refreshData() {
       try {
         const { data: products, error: pErr } = await db
@@ -244,9 +297,26 @@
           `<div class="list-item"><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>`
         ).join('')
 
-        orderList.innerHTML = (orders || []).map(o =>
-          `<div class="list-item"><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>`
-        ).join('')
+        const statuses = ['pending', 'Đã thanh toán', 'Đã giao', 'Hủy']
+        orderList.innerHTML = (orders || []).map(o => {
+          const extraStatus = o.status && !statuses.includes(o.status) ? [o.status] : []
+          const allStatuses = [...extraStatus, ...statuses]
+          const optionsHtml = allStatuses
+            .map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
+            .join('')
+
+          return `
+            <div class="list-item">
+              <div><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
+              <div class="order-actions">
+                <select onchange="updateOrderStatus('${o.id}', this.value)">
+                  ${optionsHtml}
+                </select>
+                <button type="button" class="btn-del" onclick="deleteOrder('${o.id}', '${o.order_code}')">Xóa đơn</button>
+              </div>
+            </div>
+          `
+        }).join('')
       } catch (err) {
         connStatus.textContent = 'Lỗi kết nối: ' + err.message
       }
