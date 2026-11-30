@@ -69,6 +69,12 @@
     .row-full {
       margin-bottom: 10px;
     }
+    .field-label {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
     @media (max-width: 560px) {
       .row { grid-template-columns: 1fr; }
     }
@@ -80,6 +86,10 @@
       font-size: 0.95rem;
       background: #fff;
     }
+    input[type="file"] {
+      padding: 8px;
+      font-size: 0.88rem;
+    }
     button {
       background: var(--primary);
       color: #fff;
@@ -88,6 +98,10 @@
       cursor: pointer;
     }
     button:hover { background: var(--primary-dark); }
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
     .status {
       font-size: 0.88rem;
       color: var(--muted);
@@ -101,6 +115,39 @@
       margin-top: 8px;
       font-size: 0.9rem;
       background: #f8fafc;
+    }
+    .prod-media {
+      margin-top: 8px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0f172a;
+      max-height: 260px;
+    }
+    .prod-media img,
+    .prod-media video {
+      display: block;
+      width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+    }
+    .prod-media video {
+      object-fit: contain;
+    }
+    .preview-box {
+      margin-bottom: 10px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px dashed #93c5fd;
+      background: #f8fafc;
+      padding: 8px;
+      display: none;
+    }
+    .preview-box img,
+    .preview-box video {
+      width: 100%;
+      max-height: 220px;
+      border-radius: 8px;
+      display: block;
     }
     .order-item-name {
       margin-top: 4px;
@@ -127,6 +174,21 @@
     }
     .btn-del:hover {
       background: var(--danger-dark);
+    }
+    .summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+    .summary-chip {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
     }
   </style>
 </head>
@@ -198,6 +260,14 @@
           <option value="THB">THB</option>
         </select>
       </div>
+      <div class="row-full">
+        <label class="field-label" for="prodMediaFile">Ảnh hoặc video sản phẩm (tùy chọn)</label>
+        <input id="prodMediaFile" type="file" accept="image/*,video/*" />
+      </div>
+      <div class="row-full">
+        <input id="prodMediaUrl" placeholder="Hoặc dán sẵn link ảnh / video (tùy chọn)" />
+      </div>
+      <div id="mediaPreview" class="preview-box"></div>
       <button id="addProductBtn">Lưu sản phẩm lên Supabase</button>
       <div id="prodMsg" class="status"></div>
       <div id="prodList"></div>
@@ -232,6 +302,20 @@
       </div>
       <button id="addOrderBtn">Tạo đơn LC-ORD</button>
       <div id="orderMsg" class="status"></div>
+
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;" />
+
+      <div id="orderSummary" class="summary-bar"></div>
+      <div class="row">
+        <input id="orderSearch" placeholder="Tìm mã LC-ORD, tên khách, sản phẩm..." />
+        <select id="orderStatusFilter">
+          <option value="ALL">Tất cả trạng thái</option>
+          <option value="pending">pending</option>
+          <option value="Đã thanh toán">Đã thanh toán</option>
+          <option value="Đã giao">Đã giao</option>
+          <option value="Hủy">Hủy</option>
+        </select>
+      </div>
       <div id="orderList"></div>
     </div>
   </div>
@@ -239,16 +323,24 @@
   <script>
     const SUPABASE_URL = 'https://pqrohnojpowcbgowsdnn.supabase.co'
     const SUPABASE_ANON_KEY = 'sb_publishable_q8rIfrQBQOV2T0pNCjYzjA_Em7Kzd3C'
+    const MEDIA_BUCKET = 'product-media'
 
     const connStatus = document.getElementById('connStatus')
     const prodMsg = document.getElementById('prodMsg')
     const orderMsg = document.getElementById('orderMsg')
     const prodList = document.getElementById('prodList')
     const orderList = document.getElementById('orderList')
+    const orderSummary = document.getElementById('orderSummary')
     const productSelect = document.getElementById('productSelect')
     const orderItemText = document.getElementById('orderItemText')
     const orderAmountInput = document.getElementById('orderAmount')
     const orderCurrencySelect = document.getElementById('orderCurrency')
+    const prodMediaFile = document.getElementById('prodMediaFile')
+    const prodMediaUrl = document.getElementById('prodMediaUrl')
+    const mediaPreview = document.getElementById('mediaPreview')
+    const orderSearch = document.getElementById('orderSearch')
+    const orderStatusFilter = document.getElementById('orderStatusFilter')
+    const addProductBtn = document.getElementById('addProductBtn')
 
     if (!window.supabase) {
       connStatus.textContent = 'Không tải được thư viện Supabase từ CDN (kiểm tra mạng).'
@@ -257,6 +349,47 @@
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     let cachedProducts = []
+    let cachedOrders = []
+    const localMediaMap = {}
+
+    function detectMediaType(url, file) {
+      if (file?.type?.startsWith('video/')) return 'video'
+      if (file?.type?.startsWith('image/')) return 'image'
+      const clean = (url || '').split('?')[0].toLowerCase()
+      if (/\.(mp4|mov|webm|m4v|ogg)$/.test(clean)) return 'video'
+      if (/\.(jpg|jpeg|png|webp|gif|avif)$/.test(clean)) return 'image'
+      return file ? 'image' : ''
+    }
+
+    function renderPreviewBox(url, type) {
+      if (!url) {
+        mediaPreview.style.display = 'none'
+        mediaPreview.innerHTML = ''
+        return
+      }
+      mediaPreview.style.display = 'block'
+      if (type === 'video') {
+        mediaPreview.innerHTML = `<video src="${url}" controls playsinline preload="metadata"></video>`
+      } else {
+        mediaPreview.innerHTML = `<img src="${url}" alt="Xem trước sản phẩm" />`
+      }
+    }
+
+    prodMediaFile.addEventListener('change', () => {
+      const file = prodMediaFile.files?.[0]
+      if (!file) {
+        renderPreviewBox(prodMediaUrl.value.trim(), detectMediaType(prodMediaUrl.value.trim()))
+        return
+      }
+      const tempUrl = URL.createObjectURL(file)
+      renderPreviewBox(tempUrl, detectMediaType(tempUrl, file))
+    })
+
+    prodMediaUrl.addEventListener('input', () => {
+      if (prodMediaFile.files?.[0]) return
+      const u = prodMediaUrl.value.trim()
+      renderPreviewBox(u, detectMediaType(u))
+    })
 
     productSelect.addEventListener('change', () => {
       const selectedId = productSelect.value
@@ -273,6 +406,9 @@
       }
     })
 
+    orderSearch.addEventListener('input', () => renderOrdersSection())
+    orderStatusFilter.addEventListener('change', () => renderOrdersSection())
+
     function makeOrderCode() {
       const now = new Date()
       const ymd = now.toISOString().slice(0, 10).replace(/-/g, '')
@@ -282,6 +418,40 @@
 
     function getOrderItemLabel(order) {
       return order.product_title || order.item_name || order.product_name || ''
+    }
+
+    function getProductMedia(prod) {
+      const url = prod.media_url || prod.image_url || prod.video_url || localMediaMap[String(prod.id)] || ''
+      const type = prod.media_type || detectMediaType(url)
+      return { url, type }
+    }
+
+    async function uploadProductMedia(file) {
+      const ext = (file.name.split('.').pop() || (file.type.startsWith('video/') ? 'mp4' : 'jpg'))
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+      const filePath = `items/${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}.${ext || 'bin'}`
+
+      const { error: upErr } = await db.storage
+        .from(MEDIA_BUCKET)
+        .upload(filePath, file, {
+          contentType: file.type || undefined,
+          upsert: false
+        })
+
+      if (upErr) {
+        throw new Error(`Không tải được file lên bucket "${MEDIA_BUCKET}": ${upErr.message}`)
+      }
+
+      const { data } = db.storage.from(MEDIA_BUCKET).getPublicUrl(filePath)
+      if (!data?.publicUrl) {
+        throw new Error('Không lấy được link công khai của file sau khi tải lên.')
+      }
+
+      return {
+        publicUrl: data.publicUrl,
+        mediaType: detectMediaType(data.publicUrl, file) || 'image'
+      }
     }
 
     window.updateOrderStatus = async function (orderId, newStatus) {
@@ -318,6 +488,86 @@
       refreshData()
     }
 
+    function renderProductsSection() {
+      const currentSelectVal = productSelect.value
+      productSelect.innerHTML =
+        '<option value="">-- Chọn sản phẩm từ danh sách (tùy chọn) --</option>' +
+        cachedProducts.map(p =>
+          `<option value="${p.id}">${p.title} (${p.price} ${p.currency})</option>`
+        ).join('')
+      if (currentSelectVal) {
+        productSelect.value = currentSelectVal
+      }
+
+      prodList.innerHTML = cachedProducts.slice(0, 10).map(p => {
+        const media = getProductMedia(p)
+        let mediaHtml = ''
+        if (media.url) {
+          mediaHtml = media.type === 'video'
+            ? `<div class="prod-media"><video src="${media.url}" controls playsinline preload="metadata"></video></div>`
+            : `<div class="prod-media"><img src="${media.url}" alt="${p.title || 'Sản phẩm'}" loading="lazy" /></div>`
+        }
+        return `
+          <div class="list-item">
+            <div><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>
+            ${mediaHtml}
+          </div>
+        `
+      }).join('')
+    }
+
+    function renderOrdersSection() {
+      const keyword = (orderSearch.value || '').trim().toLowerCase()
+      const statusFilter = orderStatusFilter.value || 'ALL'
+
+      const filtered = cachedOrders.filter(o => {
+        const matchStatus = statusFilter === 'ALL' || o.status === statusFilter
+        if (!matchStatus) return false
+        if (!keyword) return true
+        const itemText = getOrderItemLabel(o)
+        const haystack = `${o.order_code || ''} ${o.buyer_name || ''} ${itemText} ${o.payment_method || ''} ${o.status || ''}`.toLowerCase()
+        return haystack.includes(keyword)
+      })
+
+      const totalsByCurr = {}
+      filtered.forEach(o => {
+        if (o.status === 'Hủy') return
+        const curr = o.currency || 'VND'
+        totalsByCurr[curr] = (totalsByCurr[curr] || 0) + Number(o.amount || 0)
+      })
+
+      const totalChips = Object.entries(totalsByCurr).map(
+        ([curr, sum]) => `<span class="summary-chip">Tổng: ${sum.toLocaleString('vi-VN')} ${curr}</span>`
+      )
+
+      orderSummary.innerHTML =
+        `<span class="summary-chip">Hiển thị: ${filtered.length}/${cachedOrders.length} đơn</span>` +
+        totalChips.join('')
+
+      const statuses = ['pending', 'Đã thanh toán', 'Đã giao', 'Hủy']
+      orderList.innerHTML = filtered.map(o => {
+        const extraStatus = o.status && !statuses.includes(o.status) ? [o.status] : []
+        const allStatuses = [...extraStatus, ...statuses]
+        const optionsHtml = allStatuses
+          .map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
+          .join('')
+        const itemLabel = getOrderItemLabel(o)
+
+        return `
+          <div class="list-item">
+            <div><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
+            ${itemLabel ? `<div class="order-item-name">Sản phẩm: <strong>${itemLabel}</strong></div>` : ''}
+            <div class="order-actions">
+              <select onchange="updateOrderStatus('${o.id}', this.value)">
+                ${optionsHtml}
+              </select>
+              <button type="button" class="btn-del" onclick="deleteOrder('${o.id}', '${o.order_code}')">Xóa đơn</button>
+            </div>
+          </div>
+        `
+      }).join('')
+    }
+
     async function refreshData() {
       try {
         const { data: products, error: pErr } = await db
@@ -330,7 +580,7 @@
           .from('orders')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(10)
+          .limit(30)
 
         if (pErr || oErr) {
           connStatus.textContent = 'Lỗi Supabase: ' + (pErr?.message || oErr?.message)
@@ -339,66 +589,78 @@
 
         connStatus.textContent = 'Đã kết nối Supabase thành công • Sẵn sàng hoạt động'
         cachedProducts = products || []
+        cachedOrders = orders || []
 
-        const currentSelectVal = productSelect.value
-        productSelect.innerHTML =
-          '<option value="">-- Chọn sản phẩm từ danh sách (tùy chọn) --</option>' +
-          cachedProducts.map(p =>
-            `<option value="${p.id}">${p.title} (${p.price} ${p.currency})</option>`
-          ).join('')
-        if (currentSelectVal) {
-          productSelect.value = currentSelectVal
-        }
-
-        prodList.innerHTML = cachedProducts.slice(0, 10).map(p =>
-          `<div class="list-item"><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>`
-        ).join('')
-
-        const statuses = ['pending', 'Đã thanh toán', 'Đã giao', 'Hủy']
-        orderList.innerHTML = (orders || []).map(o => {
-          const extraStatus = o.status && !statuses.includes(o.status) ? [o.status] : []
-          const allStatuses = [...extraStatus, ...statuses]
-          const optionsHtml = allStatuses
-            .map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
-            .join('')
-          const itemLabel = getOrderItemLabel(o)
-
-          return `
-            <div class="list-item">
-              <div><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
-              ${itemLabel ? `<div class="order-item-name">Sản phẩm: <strong>${itemLabel}</strong></div>` : ''}
-              <div class="order-actions">
-                <select onchange="updateOrderStatus('${o.id}', this.value)">
-                  ${optionsHtml}
-                </select>
-                <button type="button" class="btn-del" onclick="deleteOrder('${o.id}', '${o.order_code}')">Xóa đơn</button>
-              </div>
-            </div>
-          `
-        }).join('')
+        renderProductsSection()
+        renderOrdersSection()
       } catch (err) {
         connStatus.textContent = 'Lỗi kết nối: ' + err.message
       }
     }
 
-    document.getElementById('addProductBtn').addEventListener('click', async () => {
+    addProductBtn.addEventListener('click', async () => {
       const title = document.getElementById('prodTitle').value.trim()
       const seller_name = document.getElementById('sellerName').value.trim() || 'Loong Official'
       const price = Number(document.getElementById('prodPrice').value || 0)
       const currency = document.getElementById('prodCurrency').value
+      const file = prodMediaFile.files?.[0]
+      let mediaUrl = prodMediaUrl.value.trim()
+      let mediaType = detectMediaType(mediaUrl, file)
 
       if (!title) {
         prodMsg.textContent = 'Nhập tên sản phẩm trước nhé.'
         return
       }
 
-      const { error } = await db.from('products').insert([{ seller_name, title, price, currency }])
-      if (error) {
-        prodMsg.textContent = 'Lỗi lưu sản phẩm: ' + error.message
-      } else {
-        document.getElementById('prodTitle').value = ''
-        prodMsg.textContent = 'Đã lưu sản phẩm thành công!'
-        refreshData()
+      addProductBtn.disabled = true
+      try {
+        if (file) {
+          prodMsg.textContent = 'Đang tải ảnh / video lên Supabase Storage...'
+          const uploaded = await uploadProductMedia(file)
+          mediaUrl = uploaded.publicUrl
+          mediaType = uploaded.mediaType
+        }
+
+        const basePayload = { seller_name, title, price, currency }
+        const fullPayload = { ...basePayload }
+        if (mediaUrl) {
+          fullPayload.media_url = mediaUrl
+          if (mediaType) fullPayload.media_type = mediaType
+        }
+
+        let { data: inserted, error } = await db
+          .from('products')
+          .insert([fullPayload])
+          .select()
+
+        if (error && mediaUrl) {
+          const retryRes = await db
+            .from('products')
+            .insert([basePayload])
+            .select()
+          error = retryRes.error
+          inserted = retryRes.data
+          if (!error && inserted?.[0]?.id) {
+            localMediaMap[String(inserted[0].id)] = mediaUrl
+          }
+        }
+
+        if (error) {
+          prodMsg.textContent = 'Lỗi lưu sản phẩm: ' + error.message
+        } else {
+          document.getElementById('prodTitle').value = ''
+          prodMediaFile.value = ''
+          prodMediaUrl.value = ''
+          renderPreviewBox('')
+          prodMsg.textContent = mediaUrl
+            ? 'Đã lưu sản phẩm kèm ảnh/video thành công!'
+            : 'Đã lưu sản phẩm thành công!'
+          await refreshData()
+        }
+      } catch (err) {
+        prodMsg.textContent = err.message || 'Lỗi tải ảnh/video.'
+      } finally {
+        addProductBtn.disabled = false
       }
     })
 
@@ -428,7 +690,6 @@
 
       let { error } = await db.from('orders').insert([payload])
 
-      // Nếu bảng orders chưa có cột product_title thì tự thử lưu với cột item_name hoặc vẫn tạo đơn bình thường
       if (error && product_title && error.message.includes('product_title')) {
         const retryPayload = { ...payload }
         delete retryPayload.product_title
