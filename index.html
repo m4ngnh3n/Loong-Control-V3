@@ -7,15 +7,15 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #f0f9ff;
+      --bg: #eef5fb;
       --card: #ffffff;
       --ink: #0f172a;
       --muted: #475569;
-      --primary: #2563eb;
-      --primary-dark: #1d4ed8;
-      --danger: #dc2626;
-      --danger-dark: #b91c1c;
-      --border: #bae6fd;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --danger: #b91c1c;
+      --danger-dark: #991b1b;
+      --border: #bfdbfe;
     }
     * { box-sizing: border-box; }
     body {
@@ -85,6 +85,7 @@
       border: 1px solid #cbd5e1;
       font-size: 0.95rem;
       background: #fff;
+      color: var(--ink);
     }
     input[type="file"] {
       padding: 8px;
@@ -171,6 +172,7 @@
       padding: 7px 12px;
       font-size: 0.86rem;
       background: var(--danger);
+      color: #fff;
     }
     .btn-del:hover {
       background: var(--danger-dark);
@@ -191,11 +193,11 @@
       font-weight: 600;
     }
 
-    /* Bảng xác nhận xóa / hủy đơn nổi bật: nền trắng, viền xanh bo tròn, chữ đỏ */
+    /* Bảng xác nhận xóa / hủy đơn: nền trắng, viền xanh bo tròn, chữ đỏ trầm dịu mắt */
     .confirm-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(15, 23, 42, 0.52);
       display: none;
       align-items: center;
       justify-content: center;
@@ -207,24 +209,25 @@
     }
     .confirm-box {
       width: 100%;
-      max-width: 420px;
+      max-width: 430px;
       background: #ffffff;
-      border: 2.5px solid #2563eb;
+      border: 2px solid #2563eb;
       border-radius: 20px;
       padding: 18px;
-      box-shadow: 0 18px 40px rgba(37, 99, 235, 0.22);
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.25);
     }
     .confirm-title {
-      margin: 0 0 8px;
-      font-size: 1.05rem;
+      margin: 0 0 10px;
+      font-size: 1rem;
       font-weight: 700;
-      color: #dc2626;
+      color: #b91c1c;
       text-align: center;
+      letter-spacing: 0.2px;
     }
     .confirm-table {
       width: 100%;
       border-collapse: collapse;
-      margin: 10px 0 14px;
+      margin: 8px 0 12px;
       background: #ffffff;
       border: 1.5px solid #2563eb;
       border-radius: 12px;
@@ -232,9 +235,9 @@
     }
     .confirm-table td {
       padding: 8px 10px;
-      border-bottom: 1px solid #bfdbfe;
+      border-bottom: 1px solid #dbeafe;
       font-size: 0.88rem;
-      color: #dc2626;
+      color: #b91c1c;
       vertical-align: top;
     }
     .confirm-table tr:last-child td {
@@ -244,12 +247,13 @@
       font-weight: 700;
       width: 34%;
       background: #f8fafc;
+      color: #991b1b;
     }
     .confirm-warn {
       margin: 0 0 14px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
-      color: #dc2626;
+      color: #b91c1c;
       text-align: center;
       line-height: 1.45;
     }
@@ -260,8 +264,8 @@
     }
     .confirm-btn-cancel {
       background: #ffffff;
-      color: #dc2626;
-      border: 2px solid #2563eb;
+      color: #1e3a8a;
+      border: 1.5px solid #2563eb;
       border-radius: 12px;
       padding: 10px 12px;
       font-weight: 700;
@@ -270,15 +274,15 @@
       background: #eff6ff;
     }
     .confirm-btn-ok {
-      background: #ffffff;
-      color: #dc2626;
-      border: 2px solid #2563eb;
+      background: #b91c1c;
+      color: #ffffff;
+      border: 1.5px solid #991b1b;
       border-radius: 12px;
       padding: 10px 12px;
       font-weight: 700;
     }
     .confirm-btn-ok:hover {
-      background: #fef2f2;
+      background: #991b1b;
     }
   </style>
 </head>
@@ -338,6 +342,9 @@
       <h2>Thêm sản phẩm (products)</h2>
       <div class="row">
         <input id="sellerName" placeholder="Tên người bán" value="Loong Official" />
+        <input id="sellerPhone" type="tel" placeholder="SĐT người bán" />
+      </div>
+      <div class="row-full">
         <input id="prodTitle" placeholder="Tên sản phẩm / dịch vụ" />
       </div>
       <div class="row">
@@ -366,7 +373,11 @@
     <div class="card">
       <h2>Tạo đơn hàng (orders)</h2>
       <div class="row">
-        <input id="buyerName" placeholder="Tên người mua" />
+        <input id="buyerName" placeholder="Tên người mua / người nhận" />
+        <input id="buyerPhone" type="tel" placeholder="SĐT người nhận hàng" />
+      </div>
+      <div class="row">
+        <input id="orderSellerPhone" type="tel" placeholder="SĐT người bán (tùy chọn)" />
         <select id="payMethod">
           <option value="COD">COD</option>
           <option value="ONLINE">ONLINE</option>
@@ -400,7 +411,7 @@
 
       <div id="orderSummary" class="summary-bar"></div>
       <div class="row">
-        <input id="orderSearch" placeholder="Tìm mã LC-ORD, tên khách, địa chỉ, sản phẩm..." />
+        <input id="orderSearch" placeholder="Tìm mã LC-ORD, tên, SĐT, địa chỉ, sản phẩm..." />
         <select id="orderStatusFilter">
           <option value="ALL">Tất cả trạng thái</option>
           <option value="pending">pending</option>
@@ -424,8 +435,12 @@
             <td id="cfOrderCode">—</td>
           </tr>
           <tr>
-            <td class="lbl">Người mua</td>
-            <td id="cfBuyerName">—</td>
+            <td class="lbl">Người nhận</td>
+            <td id="cfBuyerInfo">—</td>
+          </tr>
+          <tr>
+            <td class="lbl">SĐT người bán</td>
+            <td id="cfSellerPhone">—</td>
           </tr>
           <tr>
             <td class="lbl">Địa chỉ</td>
@@ -458,6 +473,11 @@
     const prodList = document.getElementById('prodList')
     const orderList = document.getElementById('orderList')
     const orderSummary = document.getElementById('orderSummary')
+    const sellerNameInput = document.getElementById('sellerName')
+    const sellerPhoneInput = document.getElementById('sellerPhone')
+    const buyerNameInput = document.getElementById('buyerName')
+    const buyerPhoneInput = document.getElementById('buyerPhone')
+    const orderSellerPhoneInput = document.getElementById('orderSellerPhone')
     const productSelect = document.getElementById('productSelect')
     const shippingAddressInput = document.getElementById('shippingAddress')
     const orderItemText = document.getElementById('orderItemText')
@@ -472,7 +492,8 @@
 
     const confirmModal = document.getElementById('confirmModal')
     const cfOrderCode = document.getElementById('cfOrderCode')
-    const cfBuyerName = document.getElementById('cfBuyerName')
+    const cfBuyerInfo = document.getElementById('cfBuyerInfo')
+    const cfSellerPhone = document.getElementById('cfSellerPhone')
     const cfAddress = document.getElementById('cfAddress')
     const cfAmount = document.getElementById('cfAmount')
     const cfCancelBtn = document.getElementById('cfCancelBtn')
@@ -487,16 +508,42 @@
     let cachedProducts = []
     let cachedOrders = []
     const localMediaMap = {}
-    const localAddressMap = {}
+    const localSellerPhoneMap = {}
+    const localOrderMetaMap = {}
     let pendingConfirmResolver = null
+
+    function getSellerPhone(prod) {
+      return (
+        prod.seller_phone ||
+        prod.phone ||
+        localSellerPhoneMap[String(prod.id)] ||
+        ''
+      )
+    }
+
+    function getOrderExtra(order) {
+      const cached =
+        localOrderMetaMap[String(order.id)] ||
+        (order.order_code ? localOrderMetaMap[String(order.order_code)] : null) ||
+        {}
+      return {
+        buyerPhone: order.buyer_phone || order.phone || order.customer_phone || cached.buyerPhone || '',
+        sellerPhone: order.seller_phone || cached.sellerPhone || '',
+        address: order.shipping_address || order.address || order.delivery_address || cached.address || ''
+      }
+    }
 
     function openConfirmModal(order) {
       return new Promise(resolve => {
         pendingConfirmResolver = resolve
-        const addr = getOrderAddress(order) || '(Chưa ghi địa chỉ)'
+        const extra = getOrderExtra(order)
+        const buyerText = extra.buyerPhone
+          ? `${order.buyer_name || '—'} • ${extra.buyerPhone}`
+          : (order.buyer_name || '—')
         cfOrderCode.textContent = order.order_code || '—'
-        cfBuyerName.textContent = order.buyer_name || '—'
-        cfAddress.textContent = addr
+        cfBuyerInfo.textContent = buyerText
+        cfSellerPhone.textContent = extra.sellerPhone || '(Chưa ghi)'
+        cfAddress.textContent = extra.address || '(Chưa ghi địa chỉ)'
         cfAmount.textContent = `${Number(order.amount || 0).toLocaleString('vi-VN')} ${order.currency || 'VND'}`
         confirmModal.classList.add('active')
       })
@@ -556,6 +603,14 @@
       renderPreviewBox(u, detectMediaType(u))
     })
 
+    sellerPhoneInput.addEventListener('input', () => {
+      if (!orderSellerPhoneInput.value.trim()) {
+        orderSellerPhoneInput.placeholder = sellerPhoneInput.value.trim()
+          ? `SĐT người bán (mặc định: ${sellerPhoneInput.value.trim()})`
+          : 'SĐT người bán (tùy chọn)'
+      }
+    })
+
     productSelect.addEventListener('change', () => {
       const selectedId = productSelect.value
       if (!selectedId) return
@@ -567,6 +622,10 @@
         }
         if (prod.currency) {
           orderCurrencySelect.value = prod.currency
+        }
+        const pSellerPhone = getSellerPhone(prod)
+        if (pSellerPhone && !orderSellerPhoneInput.value.trim()) {
+          orderSellerPhoneInput.value = pSellerPhone
         }
       }
     })
@@ -583,17 +642,6 @@
 
     function getOrderItemLabel(order) {
       return order.product_title || order.item_name || order.product_name || ''
-    }
-
-    function getOrderAddress(order) {
-      return (
-        order.shipping_address ||
-        order.address ||
-        order.delivery_address ||
-        localAddressMap[String(order.id)] ||
-        (order.order_code ? localAddressMap[String(order.order_code)] : '') ||
-        ''
-      )
     }
 
     function getProductMedia(prod) {
@@ -678,6 +726,7 @@
 
       prodList.innerHTML = cachedProducts.slice(0, 10).map(p => {
         const media = getProductMedia(p)
+        const sPhone = getSellerPhone(p)
         let mediaHtml = ''
         if (media.url) {
           mediaHtml = media.type === 'video'
@@ -687,6 +736,7 @@
         return `
           <div class="list-item">
             <div><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>
+            ${sPhone ? `<div class="order-meta">SĐT người bán: <strong>${sPhone}</strong></div>` : ''}
             ${mediaHtml}
           </div>
         `
@@ -702,8 +752,8 @@
         if (!matchStatus) return false
         if (!keyword) return true
         const itemText = getOrderItemLabel(o)
-        const addrText = getOrderAddress(o)
-        const haystack = `${o.order_code || ''} ${o.buyer_name || ''} ${addrText} ${itemText} ${o.payment_method || ''} ${o.status || ''}`.toLowerCase()
+        const extra = getOrderExtra(o)
+        const haystack = `${o.order_code || ''} ${o.buyer_name || ''} ${extra.buyerPhone} ${extra.sellerPhone} ${extra.address} ${itemText} ${o.payment_method || ''} ${o.status || ''}`.toLowerCase()
         return haystack.includes(keyword)
       })
 
@@ -730,12 +780,16 @@
           .map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
           .join('')
         const itemLabel = getOrderItemLabel(o)
-        const addrLabel = getOrderAddress(o)
+        const extra = getOrderExtra(o)
+        const buyerLine = extra.buyerPhone
+          ? `${o.buyer_name} • SĐT nhận: <strong>${extra.buyerPhone}</strong>`
+          : `${o.buyer_name}`
 
         return `
           <div class="list-item">
-            <div><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
-            ${addrLabel ? `<div class="order-meta">Địa chỉ nhận: <strong>${addrLabel}</strong></div>` : ''}
+            <div><strong>${o.order_code}</strong> • ${buyerLine} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
+            ${extra.sellerPhone ? `<div class="order-meta">SĐT người bán: <strong>${extra.sellerPhone}</strong></div>` : ''}
+            ${extra.address ? `<div class="order-meta">Địa chỉ nhận: <strong>${extra.address}</strong></div>` : ''}
             ${itemLabel ? `<div class="order-meta">Sản phẩm: <strong>${itemLabel}</strong></div>` : ''}
             <div class="order-actions">
               <select onchange="updateOrderStatus('${o.id}', this.value)">
@@ -778,7 +832,8 @@
 
     addProductBtn.addEventListener('click', async () => {
       const title = document.getElementById('prodTitle').value.trim()
-      const seller_name = document.getElementById('sellerName').value.trim() || 'Loong Official'
+      const seller_name = sellerNameInput.value.trim() || 'Loong Official'
+      const seller_phone = sellerPhoneInput.value.trim()
       const price = Number(document.getElementById('prodPrice').value || 0)
       const currency = document.getElementById('prodCurrency').value
       const file = prodMediaFile.files?.[0]
@@ -801,6 +856,7 @@
 
         const basePayload = { seller_name, title, price, currency }
         const fullPayload = { ...basePayload }
+        if (seller_phone) fullPayload.seller_phone = seller_phone
         if (mediaUrl) {
           fullPayload.media_url = mediaUrl
           if (mediaType) fullPayload.media_type = mediaType
@@ -811,21 +867,29 @@
           .insert([fullPayload])
           .select()
 
-        if (error && mediaUrl) {
-          const retryRes = await db
-            .from('products')
-            .insert([basePayload])
-            .select()
-          error = retryRes.error
-          inserted = retryRes.data
-          if (!error && inserted?.[0]?.id) {
-            localMediaMap[String(inserted[0].id)] = mediaUrl
+        if (error) {
+          const retryPayload = { ...basePayload }
+          if (mediaUrl) {
+            retryPayload.media_url = mediaUrl
+            if (mediaType) retryPayload.media_type = mediaType
           }
+          const retry1 = await db.from('products').insert([retryPayload]).select()
+          error = retry1.error
+          inserted = retry1.data
+        }
+
+        if (error && mediaUrl) {
+          const retry2 = await db.from('products').insert([basePayload]).select()
+          error = retry2.error
+          inserted = retry2.data
         }
 
         if (error) {
           prodMsg.textContent = 'Lỗi lưu sản phẩm: ' + error.message
         } else {
+          const newId = inserted?.[0]?.id
+          if (newId && mediaUrl) localMediaMap[String(newId)] = mediaUrl
+          if (newId && seller_phone) localSellerPhoneMap[String(newId)] = seller_phone
           document.getElementById('prodTitle').value = ''
           prodMediaFile.value = ''
           prodMediaUrl.value = ''
@@ -843,7 +907,9 @@
     })
 
     document.getElementById('addOrderBtn').addEventListener('click', async () => {
-      const buyer_name = document.getElementById('buyerName').value.trim()
+      const buyer_name = buyerNameInput.value.trim()
+      const buyer_phone = buyerPhoneInput.value.trim()
+      const seller_phone = orderSellerPhoneInput.value.trim() || sellerPhoneInput.value.trim()
       const payment_method = document.getElementById('payMethod').value
       const shipping_address = shippingAddressInput.value.trim()
       const product_title = orderItemText.value.trim()
@@ -865,6 +931,8 @@
       }
 
       const payload = { ...corePayload }
+      if (buyer_phone) payload.buyer_phone = buyer_phone
+      if (seller_phone) payload.seller_phone = seller_phone
       if (shipping_address) payload.shipping_address = shipping_address
       if (product_title) payload.product_title = product_title
 
@@ -872,6 +940,7 @@
 
       if (error) {
         const retry1 = { ...corePayload }
+        if (buyer_phone) retry1.phone = buyer_phone
         if (shipping_address) retry1.address = shipping_address
         if (product_title) retry1.item_name = product_title
         const res1 = await db.from('orders').insert([retry1]).select()
@@ -896,11 +965,17 @@
       if (error) {
         orderMsg.textContent = 'Lỗi tạo đơn: ' + error.message
       } else {
-        if (shipping_address) {
-          localAddressMap[order_code] = shipping_address
-          if (created?.[0]?.id) localAddressMap[String(created[0].id)] = shipping_address
+        const metaEntry = {
+          buyerPhone: buyer_phone,
+          sellerPhone: seller_phone,
+          address: shipping_address
         }
-        document.getElementById('buyerName').value = ''
+        localOrderMetaMap[order_code] = metaEntry
+        if (created?.[0]?.id) {
+          localOrderMetaMap[String(created[0].id)] = metaEntry
+        }
+        buyerNameInput.value = ''
+        buyerPhoneInput.value = ''
         shippingAddressInput.value = ''
         orderItemText.value = ''
         productSelect.value = ''
