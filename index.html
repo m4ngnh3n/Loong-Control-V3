@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Loong Control</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f0f9ff;
@@ -145,7 +146,7 @@
       </svg>
       <div class="title-group">
         <h1>Loong Control</h1>
-        <p id="connStatus">Đang kiểm tra kết nối Supabase...</p>
+        <p id="connStatus">Đang khởi tạo kết nối...</p>
       </div>
     </div>
 
@@ -195,18 +196,22 @@
     </div>
   </div>
 
-  <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
+  <script>
     const SUPABASE_URL = 'https://pqrohnojpouwcbgowsdnn.supabase.co'
     const SUPABASE_ANON_KEY = 'Sb_publishable_q8rIfrQBQOV2T0pNCjYzjA_Em7Kzd3C'
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     const connStatus = document.getElementById('connStatus')
     const prodMsg = document.getElementById('prodMsg')
     const orderMsg = document.getElementById('orderMsg')
     const prodList = document.getElementById('prodList')
     const orderList = document.getElementById('orderList')
+
+    if (!window.supabase) {
+      connStatus.textContent = 'Không tải được thư viện Supabase từ CDN (kiểm tra mạng).'
+      throw new Error('Supabase SDK not loaded')
+    }
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
     function makeOrderCode() {
       const now = new Date()
@@ -216,31 +221,35 @@
     }
 
     async function refreshData() {
-      const { data: products, error: pErr } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(10)
+      try {
+        const { data: products, error: pErr } = await db
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(10)
 
-      const { data: orders, error: oErr } = await supabase
-        .from('orders')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(10)
+        const { data: orders, error: oErr } = await db
+          .from('orders')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(10)
 
-      if (pErr || oErr) {
-        connStatus.textContent = 'Lỗi kết nối hoặc thiếu anon key: ' + (pErr?.message || oErr?.message)
-        return
+        if (pErr || oErr) {
+          connStatus.textContent = 'Lỗi Supabase: ' + (pErr?.message || oErr?.message)
+          return
+        }
+
+        connStatus.textContent = 'Đã kết nối Supabase thành công • Sẵn sàng hoạt động'
+        prodList.innerHTML = (products || []).map(p =>
+          `<div class="list-item"><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>`
+        ).join('')
+
+        orderList.innerHTML = (orders || []).map(o =>
+          `<div class="list-item"><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>`
+        ).join('')
+      } catch (err) {
+        connStatus.textContent = 'Lỗi kết nối: ' + err.message
       }
-
-      connStatus.textContent = 'Đã kết nối Supabase thành công • Sẵn sàng hoạt động'
-      prodList.innerHTML = (products || []).map(p =>
-        `<div class="list-item"><strong>${p.title}</strong> — ${p.price} ${p.currency} (${p.seller_name})</div>`
-      ).join('')
-
-      orderList.innerHTML = (orders || []).map(o =>
-        `<div class="list-item"><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>`
-      ).join('')
     }
 
     document.getElementById('addProductBtn').addEventListener('click', async () => {
@@ -254,7 +263,7 @@
         return
       }
 
-      const { error } = await supabase.from('products').insert([{ seller_name, title, price, currency }])
+      const { error } = await db.from('products').insert([{ seller_name, title, price, currency }])
       if (error) {
         prodMsg.textContent = 'Lỗi lưu sản phẩm: ' + error.message
       } else {
@@ -276,7 +285,7 @@
       }
 
       const order_code = makeOrderCode()
-      const { error } = await supabase.from('orders').insert([{
+      const { error } = await db.from('orders').insert([{
         order_code,
         buyer_name,
         payment_method,
