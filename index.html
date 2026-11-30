@@ -149,7 +149,7 @@
       border-radius: 8px;
       display: block;
     }
-    .order-item-name {
+    .order-meta {
       margin-top: 4px;
       font-size: 0.86rem;
       color: #334155;
@@ -189,6 +189,96 @@
       padding: 5px 10px;
       border-radius: 999px;
       font-weight: 600;
+    }
+
+    /* Bảng xác nhận xóa / hủy đơn nổi bật: nền trắng, viền xanh bo tròn, chữ đỏ */
+    .confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .confirm-backdrop.active {
+      display: flex;
+    }
+    .confirm-box {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border: 2.5px solid #2563eb;
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(37, 99, 235, 0.22);
+    }
+    .confirm-title {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #dc2626;
+      text-align: center;
+    }
+    .confirm-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      background: #ffffff;
+      border: 1.5px solid #2563eb;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .confirm-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #bfdbfe;
+      font-size: 0.88rem;
+      color: #dc2626;
+      vertical-align: top;
+    }
+    .confirm-table tr:last-child td {
+      border-bottom: none;
+    }
+    .confirm-table td.lbl {
+      font-weight: 700;
+      width: 34%;
+      background: #f8fafc;
+    }
+    .confirm-warn {
+      margin: 0 0 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #dc2626;
+      text-align: center;
+      line-height: 1.45;
+    }
+    .confirm-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .confirm-btn-cancel {
+      background: #ffffff;
+      color: #dc2626;
+      border: 2px solid #2563eb;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 700;
+    }
+    .confirm-btn-cancel:hover {
+      background: #eff6ff;
+    }
+    .confirm-btn-ok {
+      background: #ffffff;
+      color: #dc2626;
+      border: 2px solid #2563eb;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 700;
+    }
+    .confirm-btn-ok:hover {
+      background: #fef2f2;
     }
   </style>
 </head>
@@ -283,6 +373,9 @@
         </select>
       </div>
       <div class="row-full">
+        <input id="shippingAddress" placeholder="Địa chỉ người nhận hàng (số nhà, đường, xã/phường, tỉnh/thành...)" />
+      </div>
+      <div class="row-full">
         <select id="productSelect">
           <option value="">-- Chọn sản phẩm từ danh sách (tùy chọn) --</option>
         </select>
@@ -307,7 +400,7 @@
 
       <div id="orderSummary" class="summary-bar"></div>
       <div class="row">
-        <input id="orderSearch" placeholder="Tìm mã LC-ORD, tên khách, sản phẩm..." />
+        <input id="orderSearch" placeholder="Tìm mã LC-ORD, tên khách, địa chỉ, sản phẩm..." />
         <select id="orderStatusFilter">
           <option value="ALL">Tất cả trạng thái</option>
           <option value="pending">pending</option>
@@ -317,6 +410,40 @@
         </select>
       </div>
       <div id="orderList"></div>
+    </div>
+  </div>
+
+  <!-- Bảng xác nhận xóa / hủy đơn -->
+  <div id="confirmModal" class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-box">
+      <div id="confirmTitle" class="confirm-title">XÁC NHẬN XÓA / HỦY ĐƠN HÀNG</div>
+      <table class="confirm-table">
+        <tbody>
+          <tr>
+            <td class="lbl">Mã đơn</td>
+            <td id="cfOrderCode">—</td>
+          </tr>
+          <tr>
+            <td class="lbl">Người mua</td>
+            <td id="cfBuyerName">—</td>
+          </tr>
+          <tr>
+            <td class="lbl">Địa chỉ</td>
+            <td id="cfAddress">—</td>
+          </tr>
+          <tr>
+            <td class="lbl">Giá trị</td>
+            <td id="cfAmount">—</td>
+          </tr>
+        </tbody>
+      </table>
+      <p id="confirmWarning" class="confirm-warn">
+        Bạn có chắc chắn muốn xóa vĩnh viễn đơn hàng này không? Thao tác này không thể hoàn tác!
+      </p>
+      <div class="confirm-actions">
+        <button type="button" id="cfCancelBtn" class="confirm-btn-cancel">HỦY BỎ</button>
+        <button type="button" id="cfOkBtn" class="confirm-btn-ok">XÁC NHẬN XÓA</button>
+      </div>
     </div>
   </div>
 
@@ -332,6 +459,7 @@
     const orderList = document.getElementById('orderList')
     const orderSummary = document.getElementById('orderSummary')
     const productSelect = document.getElementById('productSelect')
+    const shippingAddressInput = document.getElementById('shippingAddress')
     const orderItemText = document.getElementById('orderItemText')
     const orderAmountInput = document.getElementById('orderAmount')
     const orderCurrencySelect = document.getElementById('orderCurrency')
@@ -342,6 +470,14 @@
     const orderStatusFilter = document.getElementById('orderStatusFilter')
     const addProductBtn = document.getElementById('addProductBtn')
 
+    const confirmModal = document.getElementById('confirmModal')
+    const cfOrderCode = document.getElementById('cfOrderCode')
+    const cfBuyerName = document.getElementById('cfBuyerName')
+    const cfAddress = document.getElementById('cfAddress')
+    const cfAmount = document.getElementById('cfAmount')
+    const cfCancelBtn = document.getElementById('cfCancelBtn')
+    const cfOkBtn = document.getElementById('cfOkBtn')
+
     if (!window.supabase) {
       connStatus.textContent = 'Không tải được thư viện Supabase từ CDN (kiểm tra mạng).'
       throw new Error('Supabase SDK not loaded')
@@ -351,6 +487,35 @@
     let cachedProducts = []
     let cachedOrders = []
     const localMediaMap = {}
+    const localAddressMap = {}
+    let pendingConfirmResolver = null
+
+    function openConfirmModal(order) {
+      return new Promise(resolve => {
+        pendingConfirmResolver = resolve
+        const addr = getOrderAddress(order) || '(Chưa ghi địa chỉ)'
+        cfOrderCode.textContent = order.order_code || '—'
+        cfBuyerName.textContent = order.buyer_name || '—'
+        cfAddress.textContent = addr
+        cfAmount.textContent = `${Number(order.amount || 0).toLocaleString('vi-VN')} ${order.currency || 'VND'}`
+        confirmModal.classList.add('active')
+      })
+    }
+
+    function closeConfirmModal(result) {
+      confirmModal.classList.remove('active')
+      if (pendingConfirmResolver) {
+        const resolve = pendingConfirmResolver
+        pendingConfirmResolver = null
+        resolve(Boolean(result))
+      }
+    }
+
+    cfCancelBtn.addEventListener('click', () => closeConfirmModal(false))
+    cfOkBtn.addEventListener('click', () => closeConfirmModal(true))
+    confirmModal.addEventListener('click', e => {
+      if (e.target === confirmModal) closeConfirmModal(false)
+    })
 
     function detectMediaType(url, file) {
       if (file?.type?.startsWith('video/')) return 'video'
@@ -420,6 +585,17 @@
       return order.product_title || order.item_name || order.product_name || ''
     }
 
+    function getOrderAddress(order) {
+      return (
+        order.shipping_address ||
+        order.address ||
+        order.delivery_address ||
+        localAddressMap[String(order.id)] ||
+        (order.order_code ? localAddressMap[String(order.order_code)] : '') ||
+        ''
+      )
+    }
+
     function getProductMedia(prod) {
       const url = prod.media_url || prod.image_url || prod.video_url || localMediaMap[String(prod.id)] || ''
       const type = prod.media_type || detectMediaType(url)
@@ -469,9 +645,9 @@
       refreshData()
     }
 
-    window.deleteOrder = async function (orderId, orderCode) {
-      const label = orderCode ? `đơn ${orderCode}` : 'đơn hàng này'
-      const ok = window.confirm(`Bạn có chắc muốn xóa ${label} không? Hành động này không thể hoàn tác.`)
+    window.deleteOrder = async function (orderId) {
+      const targetOrder = cachedOrders.find(item => String(item.id) === String(orderId)) || { id: orderId }
+      const ok = await openConfirmModal(targetOrder)
       if (!ok) return
 
       const { error } = await db
@@ -484,6 +660,7 @@
         return
       }
 
+      const label = targetOrder.order_code ? `đơn ${targetOrder.order_code}` : 'đơn hàng này'
       orderMsg.textContent = `Đã xóa ${label}!`
       refreshData()
     }
@@ -525,7 +702,8 @@
         if (!matchStatus) return false
         if (!keyword) return true
         const itemText = getOrderItemLabel(o)
-        const haystack = `${o.order_code || ''} ${o.buyer_name || ''} ${itemText} ${o.payment_method || ''} ${o.status || ''}`.toLowerCase()
+        const addrText = getOrderAddress(o)
+        const haystack = `${o.order_code || ''} ${o.buyer_name || ''} ${addrText} ${itemText} ${o.payment_method || ''} ${o.status || ''}`.toLowerCase()
         return haystack.includes(keyword)
       })
 
@@ -552,16 +730,18 @@
           .map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`)
           .join('')
         const itemLabel = getOrderItemLabel(o)
+        const addrLabel = getOrderAddress(o)
 
         return `
           <div class="list-item">
             <div><strong>${o.order_code}</strong> • ${o.buyer_name} • ${o.amount} ${o.currency} • ${o.payment_method} (${o.status})</div>
-            ${itemLabel ? `<div class="order-item-name">Sản phẩm: <strong>${itemLabel}</strong></div>` : ''}
+            ${addrLabel ? `<div class="order-meta">Địa chỉ nhận: <strong>${addrLabel}</strong></div>` : ''}
+            ${itemLabel ? `<div class="order-meta">Sản phẩm: <strong>${itemLabel}</strong></div>` : ''}
             <div class="order-actions">
               <select onchange="updateOrderStatus('${o.id}', this.value)">
                 ${optionsHtml}
               </select>
-              <button type="button" class="btn-del" onclick="deleteOrder('${o.id}', '${o.order_code}')">Xóa đơn</button>
+              <button type="button" class="btn-del" onclick="deleteOrder('${o.id}')">Xóa đơn</button>
             </div>
           </div>
         `
@@ -574,20 +754,18 @@
           .from('products')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(20)
 
         const { data: orders, error: oErr } = await db
           .from('orders')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(30)
 
         if (pErr || oErr) {
           connStatus.textContent = 'Lỗi Supabase: ' + (pErr?.message || oErr?.message)
           return
         }
 
-        connStatus.textContent = 'Đã kết nối Supabase thành công • Sẵn sàng hoạt động'
+        connStatus.textContent = 'Đã kết nối Supabase thành công • Không giới hạn số đơn'
         cachedProducts = products || []
         cachedOrders = orders || []
 
@@ -667,6 +845,7 @@
     document.getElementById('addOrderBtn').addEventListener('click', async () => {
       const buyer_name = document.getElementById('buyerName').value.trim()
       const payment_method = document.getElementById('payMethod').value
+      const shipping_address = shippingAddressInput.value.trim()
       const product_title = orderItemText.value.trim()
       const amount = Number(orderAmountInput.value || 0)
       const currency = orderCurrencySelect.value
@@ -677,42 +856,52 @@
       }
 
       const order_code = makeOrderCode()
-      const payload = {
+      const corePayload = {
         order_code,
         buyer_name,
         payment_method,
         amount,
         currency
       }
-      if (product_title) {
-        payload.product_title = product_title
+
+      const payload = { ...corePayload }
+      if (shipping_address) payload.shipping_address = shipping_address
+      if (product_title) payload.product_title = product_title
+
+      let { data: created, error } = await db.from('orders').insert([payload]).select()
+
+      if (error) {
+        const retry1 = { ...corePayload }
+        if (shipping_address) retry1.address = shipping_address
+        if (product_title) retry1.item_name = product_title
+        const res1 = await db.from('orders').insert([retry1]).select()
+        error = res1.error
+        created = res1.data
       }
 
-      let { error } = await db.from('orders').insert([payload])
+      if (error) {
+        const retry2 = { ...corePayload }
+        if (product_title) retry2.product_title = product_title
+        const res2 = await db.from('orders').insert([retry2]).select()
+        error = res2.error
+        created = res2.data
+      }
 
-      if (error && product_title && error.message.includes('product_title')) {
-        const retryPayload = { ...payload }
-        delete retryPayload.product_title
-        retryPayload.item_name = product_title
-        const retryRes = await db.from('orders').insert([retryPayload])
-        error = retryRes.error
-
-        if (error && error.message.includes('item_name')) {
-          const fallbackRes = await db.from('orders').insert([{
-            order_code,
-            buyer_name,
-            payment_method,
-            amount,
-            currency
-          }])
-          error = fallbackRes.error
-        }
+      if (error) {
+        const res3 = await db.from('orders').insert([corePayload]).select()
+        error = res3.error
+        created = res3.data
       }
 
       if (error) {
         orderMsg.textContent = 'Lỗi tạo đơn: ' + error.message
       } else {
+        if (shipping_address) {
+          localAddressMap[order_code] = shipping_address
+          if (created?.[0]?.id) localAddressMap[String(created[0].id)] = shipping_address
+        }
         document.getElementById('buyerName').value = ''
+        shippingAddressInput.value = ''
         orderItemText.value = ''
         productSelect.value = ''
         orderMsg.textContent = `Đã tạo đơn ${order_code}!`
