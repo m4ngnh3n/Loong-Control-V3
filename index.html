@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Loong Control</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #eef5fb;
@@ -49,6 +48,7 @@
       margin: 4px 0 0;
       font-size: 0.9rem;
       color: var(--muted);
+      line-height: 1.4;
     }
     .card {
       background: var(--card);
@@ -330,98 +330,4 @@
 <body>
   <div class="wrap">
     <div class="header">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="68" height="68" role="img" aria-label="Loong Control Logo">
-        <defs>
-          <linearGradient id="bgLightBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#f0f9ff"/>
-            <stop offset="55%" stop-color="#e0f2fe"/>
-            <stop offset="100%" stop-color="#bae6fd"/>
-          </linearGradient>
-          <linearGradient id="dragonBlueGrad" x1="15%" y1="10%" x2="85%" y2="90%">
-            <stop offset="0%" stop-color="#38bdf8"/>
-            <stop offset="50%" stop-color="#2563eb"/>
-            <stop offset="100%" stop-color="#1e3a8a"/>
-          </linearGradient>
-          <linearGradient id="crownGoldW" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fbbf24"/>
-            <stop offset="55%" stop-color="#f59e0b"/>
-            <stop offset="100%" stop-color="#b45309"/>
-          </linearGradient>
-          <linearGradient id="tailAccentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#0ea5e9"/>
-            <stop offset="100%" stop-color="#2563eb"/>
-          </linearGradient>
-        </defs>
-        <rect width="160" height="160" rx="34" fill="url(#bgLightBlue)" stroke="#7dd3fc" stroke-width="2"/>
-        <g transform="translate(96, 33) rotate(-14)">
-          <path d="M-24 -8 L-15 12 L-6 -2 L0 12 L6 -2 L15 12 L24 -8 L18 18 L-18 18 Z"
-                fill="url(#crownGoldW)" stroke="#92400e" stroke-width="1.5" stroke-linejoin="round"/>
-          <circle cx="-15" cy="14" r="2.2" fill="#ffffff"/>
-          <circle cx="0" cy="14" r="2.5" fill="#ffffff"/>
-          <circle cx="15" cy="14" r="2.2" fill="#ffffff"/>
-        </g>
-        <path d="M84 48 C74 36, 62 32, 52 34" fill="none" stroke="#0284c7" stroke-width="3.6" stroke-linecap="round"/>
-        <path d="M112 58 C126 56, 136 62, 142 72" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linecap="round"/>
-        <path d="M108 66 C122 68, 130 75, 134 84" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M86 44 C102 42, 115 50, 115 62 C115 71, 106 76, 95 75 C88 74, 84 69, 87 64 C70 67, 56 79, 54 96 C52 112, 66 122, 84 120 C98 119, 108 110, 112 98 C116 116, 100 132, 76 134 C48 136, 30 116, 32 90 C34 65, 56 47, 86 44 Z"
-              fill="url(#dragonBlueGrad)"/>
-        <path d="M66 76 C56 84, 52 96, 56 108 M76 123 C88 124, 98 118, 104 109"
-              fill="none" stroke="#dbeafe" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
-        <ellipse cx="97" cy="57" rx="5.5" ry="3.4" transform="rotate(-12 97 57)" fill="#f0f9ff"/>
-        <circle cx="98.5" cy="56" r="2.2" fill="#0f172a"/>
-        <circle cx="99.5" cy="55" r="1" fill="#ffffff"/>
-        <path d="M36 112 C24 114, 20 126, 29 132 C28 125, 32 120, 40 120 Z"
-              fill="url(#tailAccentGrad)"/>
-      </svg>
-      <div class="title-group">
-        <h1>Loong Control</h1>
-        <p id="connStatus">Đang khởi tạo kết nối...</p>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Thêm sản phẩm (products)</h2>
-      <div class="row">
-        <input id="sellerName" placeholder="Tên người bán" value="Loong Official" />
-        <input id="sellerPhone" type="tel" placeholder="SĐT người bán" />
-      </div>
-      <div class="row-full">
-        <input id="prodTitle" placeholder="Tên sản phẩm / dịch vụ" />
-      </div>
-      <div class="row">
-        <input id="prodPrice" type="number" placeholder="Giá" value="100000" />
-        <select id="prodCurrency">
-          <option value="VND">VND</option>
-          <option value="USD">USD</option>
-          <option value="JPY">JPY</option>
-          <option value="KRW">KRW</option>
-          <option value="THB">THB</option>
-        </select>
-      </div>
-      <div class="row-full">
-        <label class="field-label" for="prodMediaFile">Ảnh hoặc video sản phẩm (tùy chọn)</label>
-        <input id="prodMediaFile" type="file" accept="image/*,video/*" />
-      </div>
-      <div class="row-full">
-        <input id="prodMediaUrl" placeholder="Hoặc dán sẵn link ảnh / video (tùy chọn)" />
-      </div>
-      <div id="mediaPreview" class="preview-box"></div>
-      <button id="addProductBtn">Lưu sản phẩm lên Supabase</button>
-      <div id="prodMsg" class="status"></div>
-      <div id="prodList"></div>
-    </div>
-
-    <div class="card">
-      <h2>Tạo đơn hàng (orders)</h2>
-      <div class="row">
-        <input id="buyerName" placeholder="Tên người mua / người nhận" />
-        <input id="buyerPhone" type="tel" placeholder="SĐT người nhận hàng" />
-      </div>
-      <div class="row-full">
-        <select id="payMethod">
-          <option value="COD">COD</option>
-          <option value="ONLINE">ONLINE</option>
-        </select>
-      </div>
-      <div class="row-full">
-        <input id
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="68" height="68" role="img" aria-label="Loong Control Logo
