@@ -376,8 +376,7 @@
         <input id="buyerName" placeholder="Tên người mua / người nhận" />
         <input id="buyerPhone" type="tel" placeholder="SĐT người nhận hàng" />
       </div>
-      <div class="row">
-        <input id="orderSellerPhone" type="tel" placeholder="SĐT người bán (tùy chọn)" />
+      <div class="row-full">
         <select id="payMethod">
           <option value="COD">COD</option>
           <option value="ONLINE">ONLINE</option>
@@ -477,7 +476,6 @@
     const sellerPhoneInput = document.getElementById('sellerPhone')
     const buyerNameInput = document.getElementById('buyerName')
     const buyerPhoneInput = document.getElementById('buyerPhone')
-    const orderSellerPhoneInput = document.getElementById('orderSellerPhone')
     const productSelect = document.getElementById('productSelect')
     const shippingAddressInput = document.getElementById('shippingAddress')
     const orderItemText = document.getElementById('orderItemText')
@@ -507,6 +505,7 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     let cachedProducts = []
     let cachedOrders = []
+    let selectedProductSellerPhone = ''
     const localMediaMap = {}
     const localSellerPhoneMap = {}
     const localOrderMetaMap = {}
@@ -603,17 +602,12 @@
       renderPreviewBox(u, detectMediaType(u))
     })
 
-    sellerPhoneInput.addEventListener('input', () => {
-      if (!orderSellerPhoneInput.value.trim()) {
-        orderSellerPhoneInput.placeholder = sellerPhoneInput.value.trim()
-          ? `SĐT người bán (mặc định: ${sellerPhoneInput.value.trim()})`
-          : 'SĐT người bán (tùy chọn)'
-      }
-    })
-
     productSelect.addEventListener('change', () => {
       const selectedId = productSelect.value
-      if (!selectedId) return
+      if (!selectedId) {
+        selectedProductSellerPhone = ''
+        return
+      }
       const prod = cachedProducts.find(item => String(item.id) === String(selectedId))
       if (prod) {
         orderItemText.value = prod.title || ''
@@ -623,10 +617,7 @@
         if (prod.currency) {
           orderCurrencySelect.value = prod.currency
         }
-        const pSellerPhone = getSellerPhone(prod)
-        if (pSellerPhone && !orderSellerPhoneInput.value.trim()) {
-          orderSellerPhoneInput.value = pSellerPhone
-        }
+        selectedProductSellerPhone = getSellerPhone(prod)
       }
     })
 
@@ -909,7 +900,7 @@
     document.getElementById('addOrderBtn').addEventListener('click', async () => {
       const buyer_name = buyerNameInput.value.trim()
       const buyer_phone = buyerPhoneInput.value.trim()
-      const seller_phone = orderSellerPhoneInput.value.trim() || sellerPhoneInput.value.trim()
+      const seller_phone = selectedProductSellerPhone || sellerPhoneInput.value.trim()
       const payment_method = document.getElementById('payMethod').value
       const shipping_address = shippingAddressInput.value.trim()
       const product_title = orderItemText.value.trim()
@@ -979,6 +970,7 @@
         shippingAddressInput.value = ''
         orderItemText.value = ''
         productSelect.value = ''
+        selectedProductSellerPhone = ''
         orderMsg.textContent = `Đã tạo đơn ${order_code}!`
         refreshData()
       }
