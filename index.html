@@ -37,7 +37,6 @@
       line-height: 1.45;
     }
 
-    /* Top Brand & Status Bar */
     .topbar {
       position: sticky;
       top: 0;
@@ -150,7 +149,6 @@
       padding: 4px 6px;
     }
 
-    /* Main Container */
     .container {
       max-width: 920px;
       margin: 0 auto;
@@ -165,7 +163,6 @@
       display: block;
     }
 
-    /* Categories */
     .cat-bar {
       display: flex;
       gap: 8px;
@@ -197,7 +194,6 @@
       border-color: var(--primary);
     }
 
-    /* Product Feed Grid */
     .feed-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -359,7 +355,6 @@
       width: auto;
     }
 
-    /* Seller Stats Grid */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -385,7 +380,6 @@
       margin-top: 4px;
     }
 
-    /* Forms */
     .section-title {
       font-size: 15px;
       font-weight: 700;
@@ -448,7 +442,6 @@
       display: block;
     }
 
-    /* Lists & Orders */
     .list-item {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -492,7 +485,6 @@
       color: #7dd3fc;
     }
 
-    /* Bottom Navigation */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -522,4 +514,1082 @@
     }
 
     .nav-btn.active {
-      color
+      color: var(--accent);
+    }
+
+    .nav-icon {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: #0f172a;
+      color: #fff;
+      border: 1px solid var(--accent);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.22s ease;
+      z-index: 80;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 12px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand">
+        <div class="brand-logo">L</div>
+        <div>
+          <div class="brand-title">Loong Control</div>
+          <div class="brand-sub">
+            <span id="connDot" class="dot"></span>
+            <span id="connText">Đang kết nối Supabase...</span>
+          </div>
+        </div>
+      </div>
+      <button id="topAuthBtn" class="pill-btn primary" onclick="openAuthModal()">Đăng nhập</button>
+    </div>
+
+    <div class="search-box">
+      <input
+        id="searchInput"
+        class="search-input"
+        type="search"
+        placeholder="Tìm sản phẩm, dịch vụ hoặc tên shop trên Loong Control..."
+        oninput="renderFeed()"
+      />
+      <button class="search-clear" onclick="clearSearch()" title="Xóa tìm kiếm">✕</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <main class="container">
+
+    <section id="view-feed" class="view active">
+      <div id="categoryBar" class="cat-bar"></div>
+      <div id="feedGrid" class="feed-grid"></div>
+    </section>
+
+    <section id="view-seller" class="view">
+      <div class="section-title">
+        <span>Số liệu Kênh Bán</span>
+        <button class="pill-btn" onclick="refreshAll()">Làm mới</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Doanh thu hoàn tất</div>
+          <div id="statRevenue" class="stat-val" style="color:#34d399">0 VND</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Đơn chờ xử lý</div>
+          <div id="statPending" class="stat-val" style="color:#fbbf24">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tổng đơn nhận được</div>
+          <div id="statOrders" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Sản phẩm đang đăng</div>
+          <div id="statProducts" class="stat-val">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span id="formHeading">Đăng sản phẩm mới (products)</span>
+          <button id="cancelEditBtn" class="pill-btn" style="display:none" onclick="resetProductForm()">Hủy sửa</button>
+        </div>
+
+        <form id="productForm" onsubmit="handleSaveProduct(event)">
+          <input type="hidden" id="editProductId" />
+          <input type="hidden" id="existingMediaUrl" />
+
+          <div class="row-2">
+            <div class="form-group">
+              <label class="form-label">Tên shop / người bán</label>
+              <input id="shopNameInput" class="input" type="text" value="Loong Official" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">SĐT người bán (riêng tư)</label>
+              <input id="sellerPhoneInput" class="input" type="tel" placeholder="09xxxxxxxx" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Tên sản phẩm / dịch vụ</label>
+            <input id="titleInput" class="input" type="text" placeholder="Ví dụ: Áo da cao cấp, Tai nghe..." required />
+          </div>
+
+          <div class="row-2">
+            <div class="form-group">
+              <label class="form-label">Giá bán</label>
+              <input id="priceInput" class="input" type="number" min="0" step="any" value="100000" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Đơn vị / Tồn kho</label>
+              <div style="display:flex;gap:6px">
+                <select id="currencyInput" class="select" style="width:48%">
+                  <option value="VND" selected>VND</option>
+                  <option value="USD">USD</option>
+                  <option value="JPY">JPY</option>
+                </select>
+                <input id="stockInput" class="input" type="number" min="1" value="10" style="width:52%" title="Số lượng tồn kho" />
+              </div>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="form-group">
+              <label class="form-label">Danh mục</label>
+              <select id="categoryInput" class="select">
+                <option value="Thời trang">Thời trang</option>
+                <option value="Công nghệ">Công nghệ</option>
+                <option value="Dịch vụ">Dịch vụ</option>
+                <option value="Đời sống">Đời sống</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Trạng thái hiển thị</label>
+              <select id="statusInput" class="select">
+                <option value="active">Đang mở bán</option>
+                <option value="hidden">Tạm ẩn</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Mô tả chi tiết</label>
+            <textarea id="descInput" class="textarea" rows="2" placeholder="Mô tả ngắn gọn chất liệu, tình trạng, chính sách..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Chọn ảnh hoặc video mới (tùy chọn khi sửa)</label>
+            <input id="mediaFileInput" class="input" type="file" accept="image/*,video/*" onchange="previewSelectedFile(this)" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Hoặc dán link ảnh / video</label>
+            <input id="mediaUrlInput" class="input" type="url" placeholder="https://..." oninput="previewUrlInput(this.value)" />
+          </div>
+
+          <div id="mediaPreview" class="preview-box"></div>
+
+          <button id="submitProductBtn" type="submit" class="btn btn-primary" style="margin-top:8px">
+            Lưu sản phẩm lên Supabase
+          </button>
+        </form>
+      </div>
+
+      <div class="section-title">Sản phẩm đã tạo</div>
+      <div id="sellerProductsList"></div>
+
+      <div class="section-title" style="margin-top:16px">Đơn hàng của khách</div>
+      <div id="sellerOrdersList"></div>
+    </section>
+
+    <section id="view-noti" class="view">
+      <div class="section-title">
+        <span>Thông báo hệ thống</span>
+        <button class="pill-btn" onclick="clearNotifications()">Xóa thông báo</button>
+      </div>
+      <div id="notiList"></div>
+    </section>
+
+    <section id="view-account" class="view">
+      <div class="card">
+        <div class="section-title">
+          <span>Tài khoản Loong Control</span>
+          <span id="accountBadge" class="badge">Khách</span>
+        </div>
+        <div id="accountInfo" style="font-size:13px;color:var(--muted);margin-bottom:10px">
+          Bạn đang duyệt ở chế độ khách. Đăng nhập để đồng bộ đơn hàng, yêu thích và bảo mật theo từng tài khoản.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="accountAuthBtn" class="btn btn-primary btn-sm" onclick="openAuthModal()">Đăng nhập / Đăng ký</button>
+          <button id="logoutBtn" class="btn btn-secondary btn-sm" style="display:none" onclick="handleLogout()">Đăng xuất</button>
+        </div>
+      </div>
+
+      <div class="section-title">Theo dõi đơn hàng đã mua</div>
+      <div id="buyerFilterBar" class="cat-bar">
+        <button class="cat-chip active" data-ostatus="all" onclick="setOrderFilter('all', this)">Tất cả</button>
+        <button class="cat-chip" data-ostatus="pending" onclick="setOrderFilter('pending', this)">Chờ duyệt</button>
+        <button class="cat-chip" data-ostatus="confirmed" onclick="setOrderFilter('confirmed', this)">Đã xác nhận</button>
+        <button class="cat-chip" data-ostatus="shipping" onclick="setOrderFilter('shipping', this)">Đang giao</button>
+        <button class="cat-chip" data-ostatus="completed" onclick="setOrderFilter('completed', this)">Hoàn thành</button>
+      </div>
+      <div id="buyerOrdersList"></div>
+
+      <div class="section-title" style="margin-top:16px">Sản phẩm yêu thích</div>
+      <div id="favoritesList"></div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="view-feed" onclick="switchView('view-feed', this)">
+      <span class="nav-icon">◈</span>
+      <span>Bản tin</span>
+    </button>
+    <button class="nav-btn" data-view="view-seller" onclick="switchView('view-seller', this)">
+      <span class="nav-icon">▤</span>
+      <span>Kênh Bán</span>
+    </button>
+    <button class="nav-btn" data-view="view-noti" onclick="switchView('view-noti', this)">
+      <span class="nav-icon">◉</span>
+      <span>Thông báo</span>
+    </button>
+    <button class="nav-btn" data-view="view-account" onclick="switchView('view-account', this)">
+      <span class="nav-icon">◎</span>
+      <span>Tài khoản</span>
+    </button>
+  </nav>
+  <div id="orderModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('orderModal')">
+    <div class="modal">
+      <div class="section-title">
+        <span>Đặt mua sản phẩm</span>
+        <button class="pill-btn" onclick="closeModal('orderModal')">Đóng</button>
+      </div>
+      <form id="orderForm" onsubmit="submitOrder(event)">
+        <input type="hidden" id="orderProductId" />
+        <div id="orderSummary" class="card" style="background:var(--surface-2)"></div>
+        <div class="form-group">
+          <label class="form-label">Số lượng</label>
+          <input id="orderQty" class="input" type="number" min="1" value="1" required oninput="updateOrderTotal()" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Họ tên & SĐT người nhận</label>
+          <input id="buyerNameInput" class="input" type="text" placeholder="Ví dụ: Hải Tuyên - 09xxxxxxxx" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Địa chỉ nhận hàng</label>
+          <input id="buyerAddressInput" class="input" type="text" placeholder="Số nhà, đường, phường/xã, tỉnh/thành" required />
+        </div>
+        <div id="orderTotalText" style="font-weight:700;color:#34d399;margin-bottom:10px"></div>
+        <button type="submit" class="btn btn-primary">Xác nhận đặt mua</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('authModal')">
+    <div class="modal">
+      <div class="section-title">
+        <span id="authTitle">Đăng nhập Loong Control</span>
+        <button class="pill-btn" onclick="closeModal('authModal')">Đóng</button>
+      </div>
+      <form id="authForm" onsubmit="handleAuthSubmit(event)">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input id="authEmail" class="input" type="email" placeholder="ban@example.com" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mật khẩu (tối thiểu 6 ký tự)</label>
+          <input id="authPassword" class="input" type="password" minlength="6" required />
+        </div>
+        <button id="authSubmitBtn" type="submit" class="btn btn-primary" style="margin-bottom:8px">Đăng nhập</button>
+        <button type="button" class="btn btn-secondary" onclick="toggleAuthMode()">
+          Chưa có tài khoản? Chuyển sang Đăng ký
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("error", (e) => {
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;bottom:76px;left:12px;right:12px;z-index:99;padding:12px;border-radius:10px;background:#450a0a;color:#fecaca;border:1px solid #f87171;font-family:monospace;font-size:12px;white-space:pre-wrap;";
+      box.textContent = `Lỗi JS: ${e.message} (dòng ${e.lineno || "?"})`;
+      document.body.appendChild(box);
+    });
+
+    const SUPABASE_URL = "https://pqrohnojpowcbgowsdnn.supabase.co";
+    const SUPABASE_ANON_KEY = "Sb_publishable_q8rIfrQBQOV2T0pNCjYzjA_Em7Kzd3C";
+    const MEDIA_BUCKET = "product-media";
+
+    let sb = null;
+    let currentUser = null;
+    let isRegisterMode = false;
+
+    let products = [];
+    let buyerOrders = [];
+    let sellerOrders = [];
+    let favorites = [];
+    let notifications = JSON.parse(localStorage.getItem("lc_noti_v1") || "[]");
+
+    let selectedCategory = "Tất cả";
+    let selectedOrderStatus = "all";
+    let activeOrderProduct = null;
+
+    const CATEGORIES = ["Tất cả", "Thời trang", "Công nghệ", "Dịch vụ", "Đời sống", "Khác"];
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function formatPrice(val, currency = "VND") {
+      const num = Number(val || 0);
+      return `${num.toLocaleString("vi-VN")} ${escapeHtml(currency || "VND")}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function pushNotification(text) {
+      notifications.unshift({
+        id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        text,
+        time: new Date().toLocaleString("vi-VN")
+      });
+      notifications = notifications.slice(0, 40);
+      localStorage.setItem("lc_noti_v1", JSON.stringify(notifications));
+      renderNotifications();
+    }
+
+    function clearNotifications() {
+      notifications = [];
+      localStorage.setItem("lc_noti_v1", "[]");
+      renderNotifications();
+      showToast("Đã xóa thông báo");
+    }
+
+    function switchView(viewId, btnEl) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(viewId).classList.add("active");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("show");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("show");
+    }
+
+    function clearSearch() {
+      document.getElementById("searchInput").value = "";
+      renderFeed();
+    }
+
+    function normProduct(row) {
+      return {
+        raw: row,
+        id: row.id,
+        seller_id: row.seller_id || row.user_id || null,
+        shop_name: row.shop_name || "Loong Official",
+        seller_phone: row.seller_phone || "",
+        title: row.title || row.name || "Sản phẩm chưa đặt tên",
+        description: row.description || "",
+        price: Number(row.price || 0),
+        currency: row.currency || "VND",
+        stock: Number(row.stock ?? 10),
+        sold_count: Number(row.sold_count ?? 0),
+        category: row.category || "Khác",
+        status: row.status || "active",
+        media_url: row.image_url || row.media_url || "",
+        created_at: row.created_at
+      };
+    }
+
+    function isVideoUrl(url) {
+      return /\.(mp4|webm|ogg|mov)(\?|$)/i.test(url || "");
+    }
+
+    function renderMediaTag(url, alt = "") {
+      if (!url) {
+        return `<div class="p-placeholder">Loong Control<br/>Chưa có ảnh/video</div>`;
+      }
+      if (isVideoUrl(url)) {
+        return `<video class="p-media" src="${escapeHtml(url)}" muted playsinline loop autoplay></video>`;
+      }
+      return `<img class="p-media" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" onerror="this.outerHTML='<div class=\\'p-placeholder\\'>Không tải được ảnh</div>'" />`;
+    }
+
+    async function initApp() {
+      renderCategories();
+      renderNotifications();
+
+      if (!window.supabase || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
+        document.getElementById("connDot").classList.add("offline");
+        document.getElementById("connText").textContent = "Chưa cấu hình SUPABASE_URL / ANON_KEY";
+        renderFeed();
+        return;
+      }
+
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      document.getElementById("connText").textContent = "Đã kết nối Supabase · Sẵn sàng";
+
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+      updateAuthUI();
+
+      sb.auth.onAuthStateChange((_event, session) => {
+        currentUser = session?.user || null;
+        updateAuthUI();
+        refreshAll();
+      });
+
+      await refreshAll();
+    }
+
+    function updateAuthUI() {
+      const topBtn = document.getElementById("topAuthBtn");
+      const accBtn = document.getElementById("accountAuthBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const badge = document.getElementById("accountBadge");
+      const info = document.getElementById("accountInfo");
+
+      if (currentUser) {
+        const shortName = currentUser.email.split("@")[0];
+        topBtn.textContent = shortName;
+        topBtn.classList.remove("primary");
+        badge.textContent = "Đã xác thực";
+        badge.classList.add("completed");
+        info.innerHTML = `Tài khoản: <b>${escapeHtml(currentUser.email)}</b><br/>Dữ liệu đơn hàng, sản phẩm & yêu thích được bảo vệ theo tài khoản của bạn.`;
+        accBtn.style.display = "none";
+        logoutBtn.style.display = "inline-block";
+      } else {
+        topBtn.textContent = "Đăng nhập";
+        topBtn.classList.add("primary");
+        badge.textContent = "Khách";
+        badge.classList.remove("completed");
+        info.textContent = "Bạn đang duyệt ở chế độ khách. Đăng nhập để đồng bộ đơn hàng, yêu thích và bảo mật theo từng tài khoản.";
+        accBtn.style.display = "inline-block";
+        logoutBtn.style.display = "none";
+      }
+    }
+
+    async function refreshAll() {
+      if (!sb) return;
+      await Promise.all([loadProducts(), loadOrdersAndFavorites()]);
+      renderFeed();
+      renderSellerTab();
+      renderAccountTab();
+    }
+
+    async function loadProducts() {
+      const { data, error } = await sb
+        .from("products")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        showToast("Lỗi tải products: " + error.message);
+        return;
+      }
+      products = (data || []).map(normProduct);
+    }
+
+    async function loadOrdersAndFavorites() {
+      if (!currentUser) {
+        buyerOrders = [];
+        sellerOrders = [];
+        favorites = [];
+        return;
+      }
+
+      const [bRes, sRes, fRes] = await Promise.all([
+        sb.from("orders").select("*").eq("buyer_id", currentUser.id).order("created_at", { ascending: false }),
+        sb.from("orders").select("*").eq("seller_id", currentUser.id).order("created_at", { ascending: false }),
+        sb.from("favorites").select("*").eq("user_id", currentUser.id)
+      ]);
+
+      if (!bRes.error) buyerOrders = bRes.data || [];
+      if (!sRes.error) sellerOrders = sRes.data || [];
+      if (!fRes.error) favorites = fRes.data || [];
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById("categoryBar");
+      bar.innerHTML = CATEGORIES.map(cat => `
+        <button class="cat-chip ${selectedCategory === cat ? "active" : ""}" onclick="selectCategory('${escapeHtml(cat)}')">
+          ${escapeHtml(cat)}
+        </button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const grid = document.getElementById("feedGrid");
+
+      const list = products.filter(p => {
+        const isPublicActive = p.status === "active" || (currentUser && p.seller_id === currentUser.id);
+        if (!isPublicActive) return false;
+        if (selectedCategory !== "Tất cả" && p.category !== selectedCategory) return false;
+        if (!q) return true;
+        return (
+          p.title.toLowerCase().includes(q) ||
+          p.shop_name.toLowerCase().includes(q) ||
+          p.category.toLowerCase().includes(q)
+        );
+      });
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1">Chưa có sản phẩm phù hợp trên bản tin.</div>`;
+        return;
+      }
+
+      const favSet = new Set(favorites.map(f => f.product_id));
+
+      grid.innerHTML = list.map(p => {
+        const isFav = favSet.has(p.id);
+        const outStock = p.stock <= 0 || p.status !== "active";
+        return `
+          <article class="p-card">
+            <div class="p-media-wrap">
+              ${renderMediaTag(p.media_url, p.title)}
+              <button class="fav-btn ${isFav ? "active" : ""}" onclick="toggleFavorite('${p.id}')" title="Yêu thích">
+                ${isFav ? "♥" : "♡"}
+              </button>
+            </div>
+            <div class="p-body">
+              <div class="p-shop">${escapeHtml(p.shop_name)} · ${escapeHtml(p.category)}</div>
+              <div class="p-title">${escapeHtml(p.title)}</div>
+              <div class="p-price">${formatPrice(p.price, p.currency)}</div>
+              <div class="p-meta">
+                <span>Kho: ${p.stock}</span>
+                <span>Đã bán: ${p.sold_count}</span>
+              </div>
+              <div class="p-actions">
+                <button class="btn btn-primary" ${outStock ? "disabled" : ""} onclick="openOrderModal('${p.id}')">
+                  ${outStock ? "Hết hàng" : "Mua ngay"}
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function previewSelectedFile(input) {
+      const box = document.getElementById("mediaPreview");
+      const file = input.files?.[0];
+      if (!file) {
+        previewUrlInput(document.getElementById("mediaUrlInput").value);
+        return;
+      }
+      const objUrl = URL.createObjectURL(file);
+      const isVid = file.type.startsWith("video/");
+      box.innerHTML = isVid
+        ? `<video src="${objUrl}" controls muted></video>`
+        : `<img src="${objUrl}" alt="Xem trước" />`;
+      box.classList.add("show");
+    }
+
+    function previewUrlInput(url) {
+      const box = document.getElementById("mediaPreview");
+      if (!url) {
+        box.classList.remove("show");
+        box.innerHTML = "";
+        return;
+      }
+      box.innerHTML = isVideoUrl(url)
+        ? `<video src="${escapeHtml(url)}" controls muted></video>`
+        : `<img src="${escapeHtml(url)}" alt="Xem trước" />`;
+      box.classList.add("show");
+    }
+
+    function resetProductForm() {
+      document.getElementById("productForm").reset();
+      document.getElementById("editProductId").value = "";
+      document.getElementById("existingMediaUrl").value = "";
+      document.getElementById("shopNameInput").value = "Loong Official";
+      document.getElementById("priceInput").value = "100000";
+      document.getElementById("stockInput").value = "10";
+      document.getElementById("formHeading").textContent = "Đăng sản phẩm mới (products)";
+      document.getElementById("submitProductBtn").textContent = "Lưu sản phẩm lên Supabase";
+      document.getElementById("cancelEditBtn").style.display = "none";
+      document.getElementById("mediaPreview").classList.remove("show");
+      document.getElementById("mediaPreview").innerHTML = "";
+    }
+
+    function startEditProduct(productId) {
+      const p = products.find(item => item.id === productId);
+      if (!p) return;
+
+      document.getElementById("editProductId").value = p.id;
+      document.getElementById("existingMediaUrl").value = p.media_url || "";
+      document.getElementById("shopNameInput").value = p.shop_name || "Loong Official";
+      document.getElementById("sellerPhoneInput").value = p.seller_phone || "";
+      document.getElementById("titleInput").value = p.title || "";
+      document.getElementById("priceInput").value = p.price;
+      document.getElementById("currencyInput").value = p.currency || "VND";
+      document.getElementById("stockInput").value = p.stock ?? 1;
+      document.getElementById("categoryInput").value = p.category || "Khác";
+      document.getElementById("statusInput").value = p.status || "active";
+      document.getElementById("descInput").value = p.description || "";
+      document.getElementById("mediaUrlInput").value = p.media_url || "";
+      document.getElementById("mediaFileInput").value = "";
+
+      document.getElementById("formHeading").textContent = "Đang chỉnh sửa sản phẩm";
+      document.getElementById("submitProductBtn").textContent = "Cập nhật thay đổi";
+      document.getElementById("cancelEditBtn").style.display = "inline-block";
+      previewUrlInput(p.media_url);
+
+      document.getElementById("productForm").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function uploadMediaFile(file) {
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const folder = currentUser ? currentUser.id : "guest";
+      const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+      const { error } = await sb.storage.from(MEDIA_BUCKET).upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: true
+      });
+      if (error) throw new Error("Lỗi tải tệp lên Storage: " + error.message);
+
+      const { data } = sb.storage.from(MEDIA_BUCKET).getPublicUrl(filePath);
+      return data.publicUrl;
+    }
+
+    async function handleSaveProduct(e) {
+      e.preventDefault();
+      if (!sb) return showToast("Chưa cấu hình Supabase");
+      if (!currentUser) {
+        showToast("Vui lòng đăng nhập để đăng hoặc sửa sản phẩm");
+        return openAuthModal();
+      }
+
+      const btn = document.getElementById("submitProductBtn");
+      btn.disabled = true;
+      btn.textContent = "Đang lưu...";
+
+      try {
+        const editId = document.getElementById("editProductId").value.trim();
+        const file = document.getElementById("mediaFileInput").files?.[0] || null;
+        const pastedUrl = document.getElementById("mediaUrlInput").value.trim();
+        const existingUrl = document.getElementById("existingMediaUrl").value.trim();
+
+        let finalMediaUrl = existingUrl;
+        if (file) {
+          finalMediaUrl = await uploadMediaFile(file);
+        } else if (pastedUrl) {
+          finalMediaUrl = pastedUrl;
+        }
+
+        const payload = {
+          seller_id: currentUser.id,
+          shop_name: document.getElementById("shopNameInput").value.trim() || "Loong Official",
+          seller_phone: document.getElementById("sellerPhoneInput").value.trim(),
+          title: document.getElementById("titleInput").value.trim(),
+          description: document.getElementById("descInput").value.trim(),
+          price: Number(document.getElementById("priceInput").value || 0),
+          currency: document.getElementById("currencyInput").value,
+          stock: Math.max(0, Number(document.getElementById("stockInput").value || 1)),
+          category: document.getElementById("categoryInput").value,
+          status: document.getElementById("statusInput").value,
+          image_url: finalMediaUrl,
+          updated_at: new Date().toISOString()
+        };
+
+        if (editId) {
+          const { error } = await sb
+            .from("products")
+            .update(payload)
+            .eq("id", editId)
+            .eq("seller_id", currentUser.id);
+          if (error) throw new Error(error.message);
+          pushNotification(`Đã cập nhật sản phẩm "${payload.title}"`);
+          showToast("Đã cập nhật sản phẩm & ảnh thành công");
+        } else {
+          const { error } = await sb.from("products").insert([payload]);
+          if (error) throw new Error(error.message);
+          pushNotification(`Đã đăng bán sản phẩm "${payload.title}"`);
+          showToast("Đã lưu sản phẩm lên Supabase");
+        }
+
+        resetProductForm();
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message || "Có lỗi khi lưu sản phẩm");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = document.getElementById("editProductId").value
+          ? "Cập nhật thay đổi"
+          : "Lưu sản phẩm lên Supabase";
+      }
+    }
+
+    async function handleDeleteProduct(productId) {
+      if (!sb || !currentUser) return showToast("Vui lòng đăng nhập");
+      if (!confirm("Xóa vĩnh viễn sản phẩm này khỏi Loong Control?")) return;
+
+      const target = products.find(p => p.id === productId);
+      const { error } = await sb
+        .from("products")
+        .delete()
+        .eq("id", productId)
+        .eq("seller_id", currentUser.id);
+
+      if (error) {
+        return showToast("Không thể xóa sản phẩm: " + error.message);
+      }
+
+      if (document.getElementById("editProductId").value === productId) {
+        resetProductForm();
+      }
+
+      pushNotification(`Đã xóa sản phẩm "${target?.title || productId}"`);
+      showToast("Đã xóa sản phẩm");
+      await refreshAll();
+    }
+
+    function renderSellerTab() {
+      const myProducts = currentUser
+        ? products.filter(p => p.seller_id === currentUser.id)
+        : products;
+
+      const revenue = sellerOrders
+        .filter(o => o.status === "completed")
+        .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+
+      const pendingCount = sellerOrders.filter(o => o.status === "pending").length;
+
+      document.getElementById("statRevenue").textContent = formatPrice(revenue, "VND");
+      document.getElementById("statPending").textContent = String(pendingCount);
+      document.getElementById("statOrders").textContent = String(sellerOrders.length);
+      document.getElementById("statProducts").textContent = String(myProducts.length);
+
+      const listEl = document.getElementById("sellerProductsList");
+      if (!myProducts.length) {
+        listEl.innerHTML = `<div class="empty">Chưa có sản phẩm nào. Hãy tạo sản phẩm ở form phía trên.</div>`;
+      } else {
+        listEl.innerHTML = myProducts.map(p => {
+          const canManage = currentUser && p.seller_id === currentUser.id;
+          return `
+            <div class="list-item">
+              <div class="list-top">
+                <div>
+                  <div style="font-weight:700;font-size:14px">${escapeHtml(p.title)}</div>
+                  <div style="font-size:12px;color:#34d399;font-weight:600">${formatPrice(p.price, p.currency)} · Kho: ${p.stock}</div>
+                  <div style="font-size:11.5px;color:var(--muted)">Shop: ${escapeHtml(p.shop_name)} · Trạng thái: ${escapeHtml(p.status)}</div>
+                </div>
+                <span class="badge">${escapeHtml(p.category)}</span>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+                <button class="btn btn-secondary btn-sm" ${!canManage ? "disabled" : ""} onclick="startEditProduct('${p.id}')">Sửa</button>
+                <button class="btn btn-danger btn-sm" ${!canManage ? "disabled" : ""} onclick="handleDeleteProduct('${p.id}')">Xóa</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const sOrdersEl = document.getElementById("sellerOrdersList");
+      if (!currentUser) {
+        sOrdersEl.innerHTML = `<div class="empty">Đăng nhập để xem và xử lý đơn hàng của shop.</div>`;
+        return;
+      }
+      if (!sellerOrders.length) {
+        sOrdersEl.innerHTML = `<div class="empty">Chưa có đơn hàng nào từ người mua.</div>`;
+        return;
+      }
+
+      sOrdersEl.innerHTML = sellerOrders.map(o => `
+        <div class="list-item">
+          <div class="list-top">
+            <div>
+              <div style="font-weight:700;font-size:13.5px">${escapeHtml(o.product_title)} × ${o.quantity}</div>
+              <div style="font-size:12.5px;color:#34d399;font-weight:600">${formatPrice(o.total_amount, "VND")}</div>
+              <div style="font-size:11.5px;color:var(--muted)">
+                Khách: ${escapeHtml(o.shipping_info?.name || "")} · ${escapeHtml(o.shipping_info?.address || "")}
+              </div>
+            </div>
+            <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+            <button class="btn btn-secondary btn-sm" onclick="updateOrderStatus('${o.id}', 'confirmed')">Xác nhận</button>
+            <button class="btn btn-secondary btn-sm" onclick="updateOrderStatus('${o.id}', 'shipping')">Đang giao</button>
+            <button class="btn btn-primary btn-sm" onclick="updateOrderStatus('${o.id}', 'completed')">Hoàn tất</button>
+            <button class="btn btn-danger btn-sm" onclick="updateOrderStatus('${o.id}', 'cancelled')">Hủy</button>
+          </div>
+        </div>
+      `).join("");
+    }
+    async function updateOrderStatus(orderId, nextStatus) {
+      if (!sb || !currentUser) return;
+      const { error } = await sb
+        .from("orders")
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .eq("id", orderId);
+
+      if (error) return showToast("Lỗi cập nhật đơn: " + error.message);
+      pushNotification(`Đơn #${orderId.slice(0, 6)} chuyển sang "${nextStatus}"`);
+      showToast("Đã cập nhật trạng thái đơn hàng");
+      await refreshAll();
+    }
+
+    function openOrderModal(productId) {
+      if (!currentUser) {
+        showToast("Vui lòng đăng nhập để đặt mua sản phẩm");
+        return openAuthModal();
+      }
+      const p = products.find(item => item.id === productId);
+      if (!p) return;
+
+      activeOrderProduct = p;
+      document.getElementById("orderProductId").value = p.id;
+      document.getElementById("orderQty").value = 1;
+      document.getElementById("orderQty").max = Math.max(1, p.stock);
+      document.getElementById("orderSummary").innerHTML = `
+        <div style="font-weight:700">${escapeHtml(p.title)}</div>
+        <div style="font-size:12px;color:var(--muted)">Shop: ${escapeHtml(p.shop_name)} · Còn lại: ${p.stock}</div>
+        <div style="font-size:13.5px;color:#34d399;font-weight:700;margin-top:4px">Đơn giá: ${formatPrice(p.price, p.currency)}</div>
+      `;
+      updateOrderTotal();
+      openModal("orderModal");
+    }
+
+    function updateOrderTotal() {
+      if (!activeOrderProduct) return;
+      const qty = Math.max(1, Number(document.getElementById("orderQty").value || 1));
+      const total = qty * Number(activeOrderProduct.price || 0);
+      document.getElementById("orderTotalText").textContent =
+        `Tổng thanh toán: ${formatPrice(total, activeOrderProduct.currency)}`;
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      if (!sb || !currentUser || !activeOrderProduct) return;
+
+      const qty = Math.max(1, Number(document.getElementById("orderQty").value || 1));
+      const shippingInfo = {
+        name: document.getElementById("buyerNameInput").value.trim(),
+        address: document.getElementById("buyerAddressInput").value.trim()
+      };
+
+      const { error: rpcErr } = await sb.rpc("place_order", {
+        p_product_id: activeOrderProduct.id,
+        p_quantity: qty,
+        p_shipping_info: shippingInfo
+      });
+
+      if (rpcErr) {
+        const totalAmount = qty * Number(activeOrderProduct.price || 0);
+        const { error: insErr } = await sb.from("orders").insert([{
+          buyer_id: currentUser.id,
+          seller_id: activeOrderProduct.seller_id || currentUser.id,
+          product_id: activeOrderProduct.id,
+          product_title: activeOrderProduct.title,
+          quantity: qty,
+          unit_price: activeOrderProduct.price,
+          total_amount: totalAmount,
+          shipping_info: shippingInfo,
+          status: "pending"
+        }]);
+        if (insErr) return showToast("Lỗi đặt hàng: " + insErr.message);
+      }
+
+      closeModal("orderModal");
+      document.getElementById("orderForm").reset();
+      pushNotification(`Đã đặt mua "${activeOrderProduct.title}" (SL: ${qty})`);
+      showToast("Đặt hàng thành công!");
+      await refreshAll();
+    }
+
+    async function toggleFavorite(productId) {
+      if (!sb || !currentUser) {
+        showToast("Đăng nhập để lưu sản phẩm yêu thích");
+        return openAuthModal();
+      }
+
+      const existing = favorites.find(f => f.product_id === productId);
+      if (existing) {
+        await sb.from("favorites").delete().eq("id", existing.id).eq("user_id", currentUser.id);
+        showToast("Đã bỏ yêu thích");
+      } else {
+        await sb.from("favorites").insert([{ user_id: currentUser.id, product_id: productId }]);
+        showToast("Đã thêm vào Yêu thích");
+      }
+      await loadOrdersAndFavorites();
+      renderFeed();
+      renderAccountTab();
+    }
+
+    function setOrderFilter(status, btnEl) {
+      selectedOrderStatus = status;
+      document.querySelectorAll("#buyerFilterBar .cat-chip").forEach(c => c.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      renderAccountTab();
+    }
+
+    function renderAccountTab() {
+      const ordersEl = document.getElementById("buyerOrdersList");
+      const favEl = document.getElementById("favoritesList");
+
+      if (!currentUser) {
+        ordersEl.innerHTML = `<div class="empty">Đăng nhập để theo dõi đơn hàng của bạn.</div>`;
+        favEl.innerHTML = `<div class="empty">Đăng nhập để xem danh sách yêu thích.</div>`;
+        return;
+      }
+
+      const filtered = buyerOrders.filter(o =>
+        selectedOrderStatus === "all" ? true : o.status === selectedOrderStatus
+      );
+
+      if (!filtered.length) {
+        ordersEl.innerHTML = `<div class="empty">Không có đơn hàng nào trong trạng thái này.</div>`;
+      } else {
+        ordersEl.innerHTML = filtered.map(o => `
+          <div class="list-item">
+            <div class="list-top">
+              <div>
+                <div style="font-weight:700;font-size:13.5px">${escapeHtml(o.product_title)} × ${o.quantity}</div>
+                <div style="font-size:12.5px;color:#34d399;font-weight:600">${formatPrice(o.total_amount, "VND")}</div>
+                <div style="font-size:11.5px;color:var(--muted)">Giao tới: ${escapeHtml(o.shipping_info?.address || "")}</div>
+              </div>
+              <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const favProducts = products.filter(p => favorites.some(f => f.product_id === p.id));
+      if (!favProducts.length) {
+        favEl.innerHTML = `<div class="empty">Chưa có sản phẩm yêu thích nào.</div>`;
+      } else {
+        favEl.innerHTML = favProducts.map(p => `
+          <div class="list-item">
+            <div class="list-top">
+              <div>
+                <div style="font-weight:700;font-size:13.5px">${escapeHtml(p.title)}</div>
+                <div style="font-size:12px;color:#34d399;font-weight:600">${formatPrice(p.price, p.currency)}</div>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="openOrderModal('${p.id}')">Mua lại</button>
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    function renderNotifications() {
+      const el = document.getElementById("notiList");
+      if (!notifications.length) {
+        el.innerHTML = `<div class="empty">Chưa có thông báo mới.</div>`;
+        return;
+      }
+      el.innerHTML = notifications.map(n => `
+        <div class="list-item">
+          <div style="font-size:13px;font-weight:600">${escapeHtml(n.text)}</div>
+          <div style="font-size:11px;color:var(--muted)">${escapeHtml(n.time)}</div>
+        </div>
+      `).join("");
+    }
+
+    function openAuthModal() {
+      isRegisterMode = false;
+      syncAuthModalText();
+      openModal("authModal");
+    }
+
+    function toggleAuthMode() {
+      isRegisterMode = !isRegisterMode;
+      syncAuthModalText();
+    }
+
+    function syncAuthModalText() {
+      document.getElementById("authTitle").textContent = isRegisterMode
+        ? "Đăng ký tài khoản Loong Control"
+        : "Đăng nhập Loong Control";
+      document.getElementById("authSubmitBtn").textContent = isRegisterMode
+        ? "Tạo tài khoản"
+        : "Đăng nhập";
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      if (!sb) return showToast("Chưa cấu hình Supabase");
+
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+
+      if (isRegisterMode) {
+        const { error } = await sb.auth.signUp({ email, password });
+        if (error) return showToast("Lỗi đăng ký: " + error.message);
+        showToast("Đăng ký thành công! Kiểm tra email nếu có xác nhận.");
+        closeModal("authModal");
+      } else {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) return showToast("Lỗi đăng nhập: " + error.message);
+        showToast("Đăng nhập thành công!");
+        closeModal("authModal");
+      }
+    }
+
+    async function handleLogout() {
+      if (!sb) return;
+      await sb.auth.signOut();
+      showToast("Đã đăng xuất");
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
